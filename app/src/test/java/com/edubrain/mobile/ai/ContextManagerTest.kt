@@ -33,6 +33,14 @@ class ContextManagerTest {
         assertTrue(prompt.contains("new"))
     }
 
+    @Test
+    fun promptUsesIndonesianAndQwenNoThinkDirective() {
+        val prompt = ContextManager().buildPrompt(emptyList(), "Buat rencana pembelajaran.")
+
+        assertTrue(prompt.contains("Jawab langsung dan ringkas dalam Bahasa Indonesia."))
+        assertTrue(prompt.contains("/no_think"))
+    }
+
     private fun message(role: String, content: String, createdAt: Long) =
         ConversationMessageEntity(
             id = "$role-$createdAt",

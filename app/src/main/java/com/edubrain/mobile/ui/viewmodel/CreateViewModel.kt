@@ -10,6 +10,7 @@ import com.edubrain.mobile.ai.LocalModel
 import com.edubrain.mobile.ai.LlamaCppInferenceEngine
 import com.edubrain.mobile.ai.LocalInferenceEngine
 import com.edubrain.mobile.ai.ModelManager
+import com.edubrain.mobile.ai.NoFinalAnswerException
 import com.edubrain.mobile.database.AppDatabase
 import com.edubrain.mobile.database.ConversationMessageEntity
 import com.edubrain.mobile.domain.ProjectInputValidator
@@ -156,10 +157,31 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                     conversationManager.saveTurn(userText, answer)
                     _state.update { it.copy(aiPrompt = "", aiMessage = "Jawaban lokal selesai.") }
                 } else {
-                    _state.update { it.copy(aiMessage = "Inferensi dihentikan tanpa jawaban.") }
+                    _state.update {
+                        it.copy(
+                            aiResponse = "",
+                            aiMessage = "Model tidak menghasilkan jawaban final. Silakan coba lagi.",
+                            aiError = true,
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
+                _state.update {
+                    it.copy(
+                        aiResponse = "",
+                        aiMessage = "Generasi dibatalkan; jawaban tidak disimpan.",
+                        aiError = false,
+                    )
+                }
                 throw e
+            } catch (e: NoFinalAnswerException) {
+                _state.update {
+                    it.copy(
+                        aiResponse = "",
+                        aiMessage = "Model tidak menghasilkan jawaban final. Silakan coba lagi.",
+                        aiError = true,
+                    )
+                }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(aiMessage = "Inferensi gagal: ${e.message ?: "kesalahan tidak diketahui"}", aiError = true)

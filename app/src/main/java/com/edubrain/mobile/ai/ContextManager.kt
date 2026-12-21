@@ -8,7 +8,7 @@ class ContextManager(
     fun buildPrompt(history: List<ConversationMessageEntity>, userMessage: String): String {
         val prompt = StringBuilder()
         prompt.append("<|im_start|>system\n")
-            .append("You are EDU BRAIN, a helpful assistant. Reply in Indonesian when appropriate.")
+            .append("Anda adalah EDU BRAIN, asisten yang membantu. Jawab langsung dan ringkas dalam Bahasa Indonesia.")
             .append("<|im_end|>\n")
         val availableForHistory = (maximumCharacters - userMessage.length.coerceAtMost(maximumCharacters / 2))
             .coerceAtLeast(0)
@@ -27,6 +27,7 @@ class ContextManager(
         }
         prompt.append("<|im_start|>user\n")
             .append(userMessage.take(maximumCharacters / 2))
+            .append("\n/no_think")
             .append("<|im_end|>\n<|im_start|>assistant\n")
         return prompt.toString()
     }

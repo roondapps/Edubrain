@@ -14,6 +14,11 @@
   existing projects table and adds the conversation table.
 - The prompt context keeps recent messages under a character budget. Existing
   Create idea validation and persistence remain available.
+- For Qwen3, this JNI path tokenizes a prepared prompt directly and does not
+  expose llama.cpp chat-template keyword arguments such as `enable_thinking`.
+  The prompt therefore uses Qwen3's `/no_think` user-message directive. A
+  streaming parser independently suppresses `<think>` and analysis-channel
+  content, and only a non-empty final answer is persisted in Room.
 
 ## Verification status
 
@@ -29,8 +34,12 @@ Do not begin Phase 3 until those checks pass on a physical arm64 Android device.
 1. Build and run existing unit tests plus the GGUF integrity tests in CI.
 2. Install the generated APK on a physical Android 13 arm64 device.
 3. Import a user-provided Qwen3 1.7B Q4_K_M GGUF and verify checksum state.
-4. Generate Indonesian responses, verify streaming, cancel a long response, and
-   confirm history remains after restarting the app.
-5. Exercise low-memory refusal and unload/reload; record device, model digest,
+4. On the physical device, run: `Buatkan rencana pembelajaran tata surya untuk
+   anak SD dalam lima bagian.` Confirm the UI shows only a final Indonesian
+   answer, no `<think>` tag or internal reasoning, streaming remains visible,
+   and the app does not crash.
+5. Cancel a long response and confirm no cancelled or thinking-only answer is
+   saved; confirm completed final-answer history remains after restarting.
+6. Exercise low-memory refusal and unload/reload; record device, model digest,
    available RAM, APK artifact and observed results.
-6. Only after 1–5 pass, consider Qwen3 4B Q4_K_M and then Phase 3.
+7. Only after 1–6 pass, consider Qwen3 4B Q4_K_M and then Phase 3.

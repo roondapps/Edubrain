@@ -19,6 +19,9 @@ class LlamaCppInferenceEngine(context: Context) : LocalInferenceEngine {
     @Volatile
     private var loadedPath: String? = null
 
+    @Volatile
+    private var activeParser: Qwen3OutputParser? = null
+
     override suspend fun load(model: LocalModel) {
         try {
             withContext(Dispatchers.IO) {
@@ -45,12 +48,29 @@ class LlamaCppInferenceEngine(context: Context) : LocalInferenceEngine {
     override suspend fun generate(prompt: String, onToken: (String) -> Unit) {
         val handle = nativeHandle
         if (handle == 0L) throw IllegalStateException("Muat model sebelum memulai percakapan.")
-        withContext(Dispatchers.IO) {
-            LlamaCppNative.generate(handle, prompt) { token -> onToken(token) }
+        val parser = Qwen3OutputParser()
+        activeParser = parser
+        try {
+            withContext(Dispatchers.IO) {
+                LlamaCppNative.generate(handle, prompt) { chunk ->
+                    parser.accept(chunk).takeIf { it.isNotEmpty() }?.let(onToken)
+                }
+            }
+            when (val result = parser.finish()) {
+                is Qwen3OutputResult.FinalAnswer -> Unit
+                Qwen3OutputResult.NoFinalAnswer -> throw NoFinalAnswerException()
+                Qwen3OutputResult.Cancelled -> throw CancellationException("Generasi dibatalkan.")
+            }
+        } catch (error: CancellationException) {
+            parser.cancel()
+            throw error
+        } finally {
+            if (activeParser === parser) activeParser = null
         }
     }
 
     override fun cancel() {
+        activeParser?.cancel()
         val handle = nativeHandle
         if (handle != 0L) LlamaCppNative.cancel(handle)
     }
@@ -60,6 +80,7 @@ class LlamaCppInferenceEngine(context: Context) : LocalInferenceEngine {
     }
 
     private fun releaseLoadedModel() {
+        activeParser?.cancel()
         val handle = nativeHandle
         if (handle != 0L) {
             LlamaCppNative.cancel(handle)
