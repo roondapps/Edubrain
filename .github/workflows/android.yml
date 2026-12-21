@@ -22,7 +22,20 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools;ndk;27.0.12077973;cmake;3.22.1'
+          packages: 'platform-tools'
+
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;27.0.12077973"
+
+      - name: Install CMake
+        run: sdkmanager --install "cmake;3.22.1"
+
+      - name: Verify Android native toolchain
+        run: |
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          test -x "$ANDROID_HOME/ndk/27.0.12077973/ndk-build"
+          test -d "$ANDROID_HOME/cmake/3.22.1"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -50,9 +63,18 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Ringkasan kegagalan test
+      - name: Ringkasan hasil test
         if: failure()
-        run: grep -rl "<failure" app/build/test-results || echo "Tidak ada test yang gagal; lihat log langkah build di atas."
+        run: |
+          if [ ! -d app/build/test-results ]; then
+            echo "::warning::Direktori hasil test tidak ditemukan; status test tidak diketahui."
+          elif ! find app/build/test-results -type f -name 'TEST-*.xml' -print -quit | grep -q .; then
+            echo "::warning::Laporan JUnit tidak ditemukan; status test tidak diketahui."
+          elif grep -R -n -E '<(failure|error)([[:space:]>])' app/build/test-results --include='TEST-*.xml'; then
+            echo "Kegagalan test tercantum pada laporan JUnit di atas."
+          else
+            echo "Tidak ada elemen failure/error dalam laporan JUnit; periksa langkah workflow yang gagal."
+          fi
 
       - name: Upload laporan test
         if: always()
