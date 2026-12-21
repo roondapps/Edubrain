@@ -163,7 +163,6 @@ Java_com_edubrain_mobile_ai_LlamaCppNative_loadModel(
 
     auto session = std::make_shared<ModelSession>();
     auto modelParams = llama_model_default_params();
-    modelParams.use_mmap = true;
     session->model = llama_model_load_from_file(pathChars, modelParams);
     env->ReleaseStringUTFChars(path, pathChars);
     if (!session->model) {
