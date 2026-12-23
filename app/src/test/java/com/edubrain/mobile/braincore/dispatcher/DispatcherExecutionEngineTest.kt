@@ -38,7 +38,16 @@ class DispatcherExecutionEngineTest {
             ModelManager(directory),
             inference,
             DispatcherResourceManager {
-                DeviceSnapshot("test", 33, listOf("arm64-v8a"), 8L * MIB, 8L * MIB, false, 1L, 1L)
+                DeviceSnapshot(
+                    "test",
+                    33,
+                    listOf("arm64-v8a"),
+                    8L * 1024 * MIB,
+                    8L * 1024 * MIB,
+                    false,
+                    1L,
+                    1L,
+                )
             },
         )
         val engine = DispatcherExecutionEngine(
