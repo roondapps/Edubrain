@@ -25,7 +25,7 @@ data class BrainTask(
         const val DEFAULT_TIMEOUT_MILLIS = 120_000L
         const val DEFAULT_MAX_RETRIES = 1
     }
-)
+}
 
 /**
  * Antrian tugas Dispatcher (Phase 1: hanya antrian, belum ada eksekusi).
