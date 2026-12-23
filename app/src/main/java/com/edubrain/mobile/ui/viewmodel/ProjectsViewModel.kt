@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.edubrain.mobile.database.AppDatabase
+import com.edubrain.mobile.database.DispatcherTaskEntity
 import com.edubrain.mobile.database.ProjectEntity
 import com.edubrain.mobile.repository.ProjectRepository
 import kotlinx.coroutines.CancellationException
@@ -14,7 +15,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
-    private val repository = ProjectRepository(AppDatabase.get(app).projectDao())
+    private val database = AppDatabase.get(app)
+    private val repository = ProjectRepository(database.projectDao())
+    val taskHistory: StateFlow<List<DispatcherTaskEntity>> = database.dispatcherDao()
+        .observeTaskHistory(20)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** null = sedang memuat. */
     val projects: StateFlow<List<ProjectEntity>?> = repository.observeAll()

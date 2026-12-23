@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "com.edubrain.mobile"
     compileSdk = 34
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "com.edubrain.mobile"
@@ -17,6 +18,11 @@ android {
         versionName = "0.1.0-phase1"
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17")
+            }
         }
     }
 
@@ -35,6 +41,12 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 }
 

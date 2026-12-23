@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edubrain.mobile.database.ProjectEntity
+import com.edubrain.mobile.database.DispatcherTaskEntity
 import com.edubrain.mobile.ui.viewmodel.ProjectsViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +42,7 @@ private fun formatTime(millis: Long): String =
 @Composable
 fun ProjectsScreen(viewModel: ProjectsViewModel = viewModel()) {
     val projects by viewModel.projects.collectAsState()
+    val taskHistory by viewModel.taskHistory.collectAsState()
     val errorMessage by viewModel.error.collectAsState()
     var pendingDelete by remember { mutableStateOf<ProjectEntity?>(null) }
     val list = projects
@@ -49,11 +51,6 @@ fun ProjectsScreen(viewModel: ProjectsViewModel = viewModel()) {
         list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Memuat...")
         }
-        list.isEmpty() -> StatusPage(
-            title = "Projects",
-            status = "Belum ada proyek",
-            detail = "Simpan ide pertama Anda dari menu Create.",
-        )
         else -> Column(Modifier.fillMaxSize()) {
             errorMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
@@ -63,7 +60,18 @@ fun ProjectsScreen(viewModel: ProjectsViewModel = viewModel()) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(list, key = { it.id }) { p ->
+                item { Text("Riwayat Dispatcher", style = MaterialTheme.typography.titleLarge) }
+                if (taskHistory.isEmpty()) {
+                    item { Text("Belum ada pekerjaan Dispatcher.") }
+                }
+                items(taskHistory, key = { "task-${it.id}" }) { task ->
+                    DispatcherHistoryCard(task)
+                }
+                item { Text("Projects", style = MaterialTheme.typography.titleLarge) }
+                if (list.isEmpty()) {
+                    item { Text("Belum ada proyek. Simpan ide pertama Anda dari menu Create.") }
+                }
+                items(list, key = { "project-${it.id}" }) { p ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -78,14 +86,17 @@ fun ProjectsScreen(viewModel: ProjectsViewModel = viewModel()) {
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
+
                             IconButton(onClick = { pendingDelete = p }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Hapus proyek")
                             }
                         }
+
                     }
                 }
             }
         }
+
     }
 
     pendingDelete?.let { p ->
@@ -103,5 +114,28 @@ fun ProjectsScreen(viewModel: ProjectsViewModel = viewModel()) {
                 TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
             },
         )
+    }
+}
+
+@Composable
+private fun DispatcherHistoryCard(task: DispatcherTaskEntity) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(task.title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                "${task.status} · ${task.category} · ${task.priority}",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            task.output?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 4) }
+            task.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (task.warnings.isNotBlank()) {
+                Text(task.warnings, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
