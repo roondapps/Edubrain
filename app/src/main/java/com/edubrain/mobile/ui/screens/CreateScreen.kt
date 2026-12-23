@@ -123,6 +123,40 @@ fun CreateScreen(viewModel: CreateViewModel = viewModel()) {
             Text("Jawaban", style = MaterialTheme.typography.titleMedium)
             Text(state.aiResponse)
         }
+        Divider()
+        Text("Dispatcher", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Kirim pekerjaan untuk diklasifikasikan, direncanakan, dijalankan, dan dicatat secara lokal.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedTextField(
+            value = state.dispatcherPrompt,
+            onValueChange = viewModel::onDispatcherPromptChange,
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            label = { Text("Perintah untuk Dispatcher") },
+            enabled = !state.dispatcherBusy && !state.aiBusy,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = viewModel::submitDispatcherTask,
+                enabled = !state.dispatcherBusy && !state.aiBusy,
+            ) { Text("Jalankan Dispatcher") }
+            if (state.dispatcherBusy) {
+                TextButton(onClick = viewModel::cancelDispatcherTask) { Text("Batalkan tugas") }
+            }
+        }
+        state.dispatcherStatus?.let { status ->
+            Text(
+                status,
+                color = if (status.contains("gagal", ignoreCase = true)) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (state.dispatcherOutput.isNotEmpty()) {
+            Text("Hasil Dispatcher", style = MaterialTheme.typography.titleMedium)
+            Text(state.dispatcherOutput)
+        }
         if (state.conversation.isNotEmpty()) {
             Text("Riwayat percakapan", style = MaterialTheme.typography.titleMedium)
             state.conversation.takeLast(8).forEach { message ->

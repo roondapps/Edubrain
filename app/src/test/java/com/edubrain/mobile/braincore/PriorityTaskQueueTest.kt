@@ -56,4 +56,37 @@ class PriorityTaskQueueTest {
         assertEquals(2, q.clear())
         assertTrue(q.isEmpty())
     }
+
+    @Test fun dependencyMustCompleteBeforeTaskCanBePolled() {
+        val q = PriorityTaskQueue()
+        q.enqueue(BrainTask("first", "first"))
+        q.enqueue(BrainTask("second", "second", dependencies = setOf("first")))
+        assertEquals("first", q.pollNext()?.id)
+        assertNull(q.pollNext())
+        assertTrue(q.hasBlockedTasks())
+        assertEquals("second", q.pollNext(setOf("first"))?.id)
+        assertFalse(q.hasBlockedTasks(setOf("first")))
+    }
+
+    @Test fun queuedTasksCanBeCancelledEvenWhenTheyHaveDependencies() {
+        val q = PriorityTaskQueue()
+        q.enqueue(BrainTask("dependent", "dependent", dependencies = setOf("missing")))
+        assertTrue(q.cancel("dependent"))
+        assertTrue(q.isEmpty())
+    }
+
+    @Test fun invalidTimeoutRetryAndSelfDependencyAreRejected() {
+        assertInvalid { BrainTask("bad-timeout", "bad", timeoutMillis = 0) }
+        assertInvalid { BrainTask("bad-retry", "bad", maxRetries = -1) }
+        assertInvalid { BrainTask("self", "self", dependencies = setOf("self")) }
+    }
+
+    private fun assertInvalid(block: () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Expected invalid task to be rejected.")
+        } catch (_: IllegalArgumentException) {
+            Unit
+        }
+    }
 }

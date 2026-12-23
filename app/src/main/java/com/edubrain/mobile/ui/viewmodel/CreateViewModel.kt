@@ -5,21 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import com.edubrain.mobile.ai.ContextManager
-import com.edubrain.mobile.ai.ConversationManager
 import com.edubrain.mobile.ai.LocalModel
-import com.edubrain.mobile.ai.LlamaCppInferenceEngine
-import com.edubrain.mobile.ai.LocalInferenceEngine
-import com.edubrain.mobile.ai.ModelManager
 import com.edubrain.mobile.ai.NoFinalAnswerException
-import com.edubrain.mobile.database.AppDatabase
+import com.edubrain.mobile.braincore.dispatcher.DispatcherContainer
+import com.edubrain.mobile.braincore.dispatcher.DispatcherTaskStatus
+import com.edubrain.mobile.braincore.dispatcher.TaskProgress
 import com.edubrain.mobile.database.ConversationMessageEntity
 import com.edubrain.mobile.domain.ProjectInputValidator
 import com.edubrain.mobile.repository.ProjectRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,17 +37,25 @@ data class CreateUiState(
     val aiBusy: Boolean = false,
     val aiMessage: String? = null,
     val aiError: Boolean = false,
+    val dispatcherPrompt: String = "",
+    val dispatcherOutput: String = "",
+    val dispatcherBusy: Boolean = false,
+    val dispatcherStatus: String? = null,
+    val dispatcherTaskId: String? = null,
 )
 
 class CreateViewModel(app: Application) : AndroidViewModel(app) {
-    private val inferenceEngine: LocalInferenceEngine = LlamaCppInferenceEngine(app)
-    private val repository = ProjectRepository(AppDatabase.get(app).projectDao())
-    private val modelManager = ModelManager(java.io.File(app.filesDir, "models"))
-    private val conversationManager = ConversationManager(AppDatabase.get(app).conversationDao())
+    private val container = DispatcherContainer.get(app)
+    private val repository = ProjectRepository(container.database.projectDao())
+    private val modelManager = container.modelManager
+    private val conversationManager = container.conversationManager
+    private val dispatcher = container.executionEngine
+    private val router = container.router
     private val contextManager = ContextManager()
     private val _state = MutableStateFlow(CreateUiState())
     val state: StateFlow<CreateUiState> = _state.asStateFlow()
     private var generationJob: Job? = null
+    private var dispatcherJob: Job? = null
 
     init {
         refreshModels()
@@ -69,6 +72,10 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onAiPromptChange(value: String) = _state.update {
         it.copy(aiPrompt = value, aiMessage = null, aiError = false)
+    }
+
+    fun onDispatcherPromptChange(value: String) = _state.update {
+        it.copy(dispatcherPrompt = value, dispatcherStatus = null)
     }
 
     fun selectModel(fileName: String) = _state.update {
@@ -122,7 +129,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generate() {
         val current = _state.value
-        if (current.aiBusy || current.aiPrompt.isBlank()) {
+        if (current.aiBusy || current.dispatcherBusy || current.aiPrompt.isBlank()) {
             if (current.aiPrompt.isBlank()) {
                 _state.update { it.copy(aiMessage = "Tulis pertanyaan terlebih dahulu.", aiError = true) }
             }
@@ -142,16 +149,12 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         }
         generationJob = viewModelScope.launch {
             try {
-                if (inferenceEngine.loadedModelPath != model.file.absolutePath) {
-                    _state.update { it.copy(loadedModelName = null) }
-                    inferenceEngine.load(model)
-                }
-                _state.update { it.copy(loadedModelName = model.fileName) }
                 val prompt = contextManager.buildPrompt(conversationManager.recentMessages(), userText)
                 _state.update { it.copy(aiMessage = "Menghasilkan jawaban di perangkat...") }
-                inferenceEngine.generate(prompt) { token ->
+                router.generate(prompt, GENERATION_TIMEOUT_MILLIS, preferredModel = model) { token ->
                     _state.update { it.copy(aiResponse = it.aiResponse + token) }
                 }
+                _state.update { it.copy(loadedModelName = model.fileName) }
                 val answer = _state.value.aiResponse
                 if (answer.isNotBlank()) {
                     conversationManager.saveTurn(userText, answer)
@@ -193,17 +196,17 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelGeneration() {
-        inferenceEngine.cancel()
+        router.cancel()
         generationJob?.cancel()
         generationJob = null
     }
 
     fun unloadModel() {
-        if (_state.value.aiBusy || inferenceEngine.loadedModelPath == null) return
+        if (_state.value.aiBusy || _state.value.dispatcherBusy || router.loadedModelPath == null) return
         viewModelScope.launch {
             _state.update { it.copy(aiBusy = true, aiMessage = "Melepas model dari memori...") }
             try {
-                inferenceEngine.unload()
+                router.unload()
                 _state.update { it.copy(loadedModelName = null, aiMessage = "Model dilepas dari memori.") }
             } catch (e: CancellationException) {
                 throw e
@@ -215,6 +218,82 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(aiBusy = false) }
             }
         }
+    }
+
+    fun submitDispatcherTask() {
+        val current = _state.value
+        val command = current.dispatcherPrompt.trim()
+        if (current.dispatcherBusy || current.aiBusy) return
+        if (command.isBlank()) {
+            _state.update { it.copy(dispatcherStatus = "Masukkan perintah untuk Dispatcher.") }
+            return
+        }
+        _state.update {
+            it.copy(
+                dispatcherBusy = true,
+                dispatcherOutput = "",
+                dispatcherStatus = "Memulai Dispatcher...",
+                dispatcherTaskId = null,
+            )
+        }
+        dispatcherJob = viewModelScope.launch {
+            try {
+                dispatcher.execute(command).collect { progress ->
+                    updateDispatcherProgress(progress)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        dispatcherBusy = false,
+                        dispatcherStatus = "Dispatcher gagal: ${error.message ?: "kesalahan tidak diketahui"}",
+                    )
+                }
+            } finally {
+                _state.update { it.copy(dispatcherBusy = false) }
+            }
+        }
+    }
+
+    private fun updateDispatcherProgress(progress: TaskProgress) {
+        _state.update { current ->
+            val isFinalAnswer = progress.status == DispatcherTaskStatus.COMPLETED &&
+                progress.subtaskId == null && progress.streamedOutput.isNotEmpty()
+            val isStreamingToken = progress.status == DispatcherTaskStatus.RUNNING &&
+                progress.subtaskId != null && progress.streamedOutput.isNotEmpty()
+            current.copy(
+                dispatcherTaskId = progress.taskId,
+                dispatcherOutput = when {
+                    isFinalAnswer -> progress.streamedOutput
+                    isStreamingToken -> current.dispatcherOutput + progress.streamedOutput
+                    else -> current.dispatcherOutput
+                },
+                dispatcherBusy = progress.status !in setOf(
+                    DispatcherTaskStatus.COMPLETED,
+                    DispatcherTaskStatus.FAILED,
+                    DispatcherTaskStatus.CANCELLED,
+                ),
+                dispatcherStatus = progress.message ?: when (progress.status) {
+                    DispatcherTaskStatus.PLANNING -> "Menyusun rencana..."
+                    DispatcherTaskStatus.QUEUED -> "Pekerjaan masuk antrean."
+                    DispatcherTaskStatus.RUNNING -> "Sedang dikerjakan..."
+                    DispatcherTaskStatus.WAITING -> "Menunggu atau mencoba kembali..."
+                    DispatcherTaskStatus.COMPLETED -> "Pekerjaan selesai."
+                    DispatcherTaskStatus.FAILED -> "Pekerjaan gagal."
+                    DispatcherTaskStatus.CANCELLED -> "Pekerjaan dibatalkan."
+                    DispatcherTaskStatus.PENDING -> "Menunggu..."
+                },
+            )
+        }
+    }
+
+    fun cancelDispatcherTask() {
+        if (!_state.value.dispatcherBusy) return
+        _state.update { it.copy(dispatcherStatus = "Pembatalan diminta...") }
+        router.cancel()
+        dispatcherJob?.cancel()
+        dispatcherJob = null
     }
 
     fun save() {
@@ -249,10 +328,12 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        inferenceEngine.cancel()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            inferenceEngine.unload()
-        }
+        generationJob?.cancel()
+        dispatcherJob?.cancel()
         super.onCleared()
+    }
+
+    private companion object {
+        const val GENERATION_TIMEOUT_MILLIS = 120_000L
     }
 }
