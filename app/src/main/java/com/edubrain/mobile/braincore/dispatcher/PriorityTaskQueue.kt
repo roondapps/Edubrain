@@ -10,22 +10,7 @@ data class BrainTask(
     val id: String,
     val description: String,
     val priority: TaskPriority = TaskPriority.NORMAL,
-    val dependencies: Set<String> = emptySet(),
-    val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
-    val maxRetries: Int = DEFAULT_MAX_RETRIES,
-) {
-    init {
-        require(id.isNotBlank()) { "ID tugas tidak boleh kosong." }
-        require(timeoutMillis > 0) { "Timeout harus lebih besar dari nol." }
-        require(maxRetries >= 0) { "Jumlah retry tidak boleh negatif." }
-        require(id !in dependencies) { "Tugas tidak boleh bergantung pada dirinya sendiri." }
-    }
-
-    private companion object {
-        const val DEFAULT_TIMEOUT_MILLIS = 120_000L
-        const val DEFAULT_MAX_RETRIES = 1
-    }
-}
+)
 
 /**
  * Antrian tugas Dispatcher (Phase 1: hanya antrian, belum ada eksekusi).
@@ -48,19 +33,8 @@ class PriorityTaskQueue {
         Unit
     }
 
-    /** Mengambil tugas prioritas tertinggi yang dependensinya selesai. */
-    fun pollNext(completedIds: Set<String> = emptySet()): BrainTask? = synchronized(lock) {
-        val ready = heap
-            .asSequence()
-            .filter { entry -> completedIds.containsAll(entry.task.dependencies) }
-            .minWithOrNull(order)
-            ?: return@synchronized null
-        heap.remove(ready)
-        ready.task
-    }
-
-    fun hasBlockedTasks(completedIds: Set<String> = emptySet()): Boolean =
-        synchronized(lock) { heap.any { !completedIds.containsAll(it.task.dependencies) } }
+    /** Mengambil dan menghapus pekerjaan berikutnya, atau null jika kosong. */
+    fun pollNext(): BrainTask? = synchronized(lock) { heap.poll()?.task }
 
     /** Menghapus pekerjaan yang belum dijalankan. True jika ditemukan. */
     fun cancel(id: String): Boolean = synchronized(lock) { heap.removeIf { it.task.id == id } }
