@@ -17,6 +17,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+          targets: aarch64-linux-android
 
       - name: Test Rust core
         run: cargo test --manifest-path rust-core/Cargo.toml
@@ -38,12 +39,20 @@ jobs:
       - name: Install CMake
         run: sdkmanager --install "cmake;3.22.1"
 
+      - name: Build Rust core for Android arm64
+        run: |
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
+          cargo build --manifest-path rust-core/Cargo.toml --release --target aarch64-linux-android
+          mkdir -p app/build/rust
+          cp rust-core/target/aarch64-linux-android/release/libedubrain_core.a app/build/rust/
+
       - name: Verify Android native toolchain
         run: |
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
           test -x "$ANDROID_HOME/ndk/27.0.12077973/ndk-build"
           test -d "$ANDROID_HOME/cmake/3.22.1"
           test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          test -s app/build/rust/libedubrain_core.a
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
