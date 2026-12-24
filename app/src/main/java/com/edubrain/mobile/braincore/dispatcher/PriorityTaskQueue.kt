@@ -2,7 +2,12 @@ package com.edubrain.mobile.braincore.dispatcher
 
 import java.util.PriorityQueue
 
-enum class TaskPriority(val weight: Int) { LOW(0), NORMAL(1), HIGH(2), CRITICAL(3) }
+enum class TaskPriority {
+    LOW, NORMAL, HIGH, CRITICAL;
+
+    val weight: Int
+        get() = RustDispatcherCore.priorityRank(ordinal)
+}
 
 enum class TaskState { QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED }
 
@@ -16,7 +21,9 @@ data class BrainTask(
 ) {
     init {
         require(id.isNotBlank()) { "ID tugas tidak boleh kosong." }
-        require(timeoutMillis > 0) { "Timeout harus lebih besar dari nol." }
+        require(RustDispatcherCore.timeoutIsValid(timeoutMillis)) {
+            "Timeout harus lebih besar dari nol."
+        }
         require(maxRetries >= 0) { "Jumlah retry tidak boleh negatif." }
         require(id !in dependencies) { "Tugas tidak boleh bergantung pada dirinya sendiri." }
     }
