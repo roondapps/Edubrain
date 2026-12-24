@@ -55,6 +55,42 @@ pub extern "C" fn edubrain_core_timeout_is_valid(timeout_ms: u64) -> bool {
     timeout_is_valid(timeout_ms)
 }
 
+/// Selects the next dependency-ready task from parallel arrays.
+/// Highest priority wins; equal priorities use the smallest insertion sequence.
+/// Returns -1 when no task is ready or the input pointers are invalid.
+#[no_mangle]
+pub unsafe extern "C" fn edubrain_core_select_next_ready(
+    priorities: *const u8,
+    sequences: *const u64,
+    ready: *const u8,
+    len: usize,
+) -> i32 {
+    if len == 0 || priorities.is_null() || sequences.is_null() || ready.is_null() {
+        return -1;
+    }
+
+    let priorities = std::slice::from_raw_parts(priorities, len);
+    let sequences = std::slice::from_raw_parts(sequences, len);
+    let ready = std::slice::from_raw_parts(ready, len);
+    let mut selected: Option<usize> = None;
+
+    for index in 0..len {
+        if ready[index] == 0 {
+            continue;
+        }
+        selected = match selected {
+            None => Some(index),
+            Some(current)
+                if priorities[index] > priorities[current]
+                    || (priorities[index] == priorities[current]
+                        && sequences[index] < sequences[current]) => Some(index),
+            current => current,
+        };
+    }
+
+    selected.and_then(|index| i32::try_from(index).ok()).unwrap_or(-1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
