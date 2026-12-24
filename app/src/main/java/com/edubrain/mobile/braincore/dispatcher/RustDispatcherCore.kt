@@ -25,6 +25,37 @@ internal object RustDispatcherCore {
     } catch (_: LinkageError) {
         timeoutMillis > 0
     }
+
+    /**
+     * Returns the index of the highest-priority ready task, preserving FIFO
+     * order for equal priorities. -1 means no task is ready.
+     */
+    fun selectNextReady(
+        priorities: IntArray,
+        sequences: LongArray,
+        ready: BooleanArray,
+    ): Int {
+        if (priorities.isEmpty() || priorities.size != sequences.size ||
+            priorities.size != ready.size
+        ) return -1
+
+        val safePriorities = IntArray(priorities.size) { priorities[it].coerceIn(0, 3) }
+        return try {
+            RustDispatcherCoreNative.selectNextReady(safePriorities, sequences, ready)
+                .takeIf { it in safePriorities.indices } ?: -1
+        } catch (_: LinkageError) {
+            var selected = -1
+            for (index in safePriorities.indices) {
+                if (!ready[index]) continue
+                if (selected < 0 ||
+                    safePriorities[index] > safePriorities[selected] ||
+                    (safePriorities[index] == safePriorities[selected] &&
+                        sequences[index] < sequences[selected])
+                ) selected = index
+            }
+            selected
+        }
+    }
 }
 
 private object RustDispatcherCoreNative {
@@ -35,4 +66,9 @@ private object RustDispatcherCoreNative {
     external fun abiVersion(): Int
     external fun priorityRank(priority: Int): Int
     external fun timeoutIsValid(timeoutMillis: Long): Boolean
+    external fun selectNextReady(
+        priorities: IntArray,
+        sequences: LongArray,
+        ready: BooleanArray,
+    ): Int
 }

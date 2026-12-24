@@ -57,13 +57,22 @@ class PriorityTaskQueue {
 
     /** Mengambil tugas prioritas tertinggi yang dependensinya selesai. */
     fun pollNext(completedIds: Set<String> = emptySet()): BrainTask? = synchronized(lock) {
-        val ready = heap
-            .asSequence()
-            .filter { entry -> completedIds.containsAll(entry.task.dependencies) }
-            .minWithOrNull(order)
-            ?: return@synchronized null
-        heap.remove(ready)
-        ready.task
+        val entries = heap.toList()
+        if (entries.isEmpty()) return@synchronized null
+
+        val ready = BooleanArray(entries.size) { index ->
+            completedIds.containsAll(entries[index].task.dependencies)
+        }
+        val selectedIndex = RustDispatcherCore.selectNextReady(
+            priorities = IntArray(entries.size) { entries[it].task.priority.weight },
+            sequences = LongArray(entries.size) { entries[it].seq },
+            ready = ready,
+        )
+        if (selectedIndex !in entries.indices) return@synchronized null
+
+        val selected = entries[selectedIndex]
+        heap.remove(selected)
+        selected.task
     }
 
     fun hasBlockedTasks(completedIds: Set<String> = emptySet()): Boolean =

@@ -6,7 +6,7 @@
 - Router hanya memilih model dengan checksum valid, memeriksa perkiraan kebutuhan RAM, dan menerapkan timeout pada pemilihan model, pemuatan model, serta generasi token.
 - `IndonesianIntentEngine` mengklasifikasikan instruksi ke kategori pertanyaan, riset, penulisan, analisis, coding, perencanaan, kreatif, pendidikan, dan manajemen proyek.
 - `StructuredTaskPlanner` memecah daftar langkah dan frasa urutan yang eksplisit menjadi subtugas.
-- `PriorityTaskQueue` mempertahankan urutan prioritas/FIFO dan menahan subtugas sampai dependensinya selesai.
+- `PriorityTaskQueue` menyimpan antrean dan sinkronisasi thread di Kotlin; pemilihan tugas siap (prioritas tertinggi, lalu FIFO, sambil melewati dependensi yang belum selesai) dijalankan oleh Rust melalui JNI. Fallback Kotlin/C++ mempertahankan perilaku yang sama jika library Rust tidak tersedia.
 - `DispatcherExecutionEngine` mengirim progres melalui Flow, menjalankan subtugas sesuai dependensi, memakai timeout dan satu percobaan ulang terbatas, mendukung pembatalan, memvalidasi hasil, serta menyimpan status dan hasil.
 - Room schema versi 3 menambahkan riwayat tugas dan memori bertipe melalui migrasi non-destruktif versi 2 ke 3.
 - Menu Create menyediakan impor GGUF, percakapan AI lokal, dan Dispatcher. Menu Projects menampilkan riwayat pekerjaan Dispatcher dan ide tersimpan.
