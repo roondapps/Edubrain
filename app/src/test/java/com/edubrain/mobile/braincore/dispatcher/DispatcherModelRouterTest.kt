@@ -40,7 +40,7 @@ class DispatcherModelRouterTest {
     @Test fun timeoutStopsInferenceAndReportsFailure() = runBlocking {
         val directory = temporaryFolder.newFolder("timeout-models")
         createModel(directory, "valid.gguf")
-        val engine = FakeInferenceEngine(block = true)
+        val engine = FakeInferenceEngine(blockGenerate = true)
         val router = router(directory, engine)
         try {
             router.generate("prompt", 20) { }
@@ -50,10 +50,26 @@ class DispatcherModelRouterTest {
         }
     }
 
+    @Test fun timeoutAlsoStopsModelLoadingBeforeGenerationStarts() = runBlocking {
+        val directory = temporaryFolder.newFolder("slow-load-models")
+        createModel(directory, "valid.gguf")
+        val engine = FakeInferenceEngine(blockLoad = true)
+        val router = router(directory, engine)
+        try {
+            router.generate("prompt", 20) { }
+            throw AssertionError("Expected model-load timeout.")
+        } catch (error: TaskTimeoutException) {
+            assertTrue(error.message.orEmpty().contains("Pemuatan model"))
+            assertEquals(1, engine.loadCalls)
+            assertEquals(0, engine.generateCalls)
+            assertEquals(1, engine.cancelCalls)
+        }
+    }
+
     @Test fun coroutineCancellationCancelsNativeGeneration() = runBlocking {
         val directory = temporaryFolder.newFolder("cancel-models")
         createModel(directory, "valid.gguf")
-        val engine = FakeInferenceEngine(block = true)
+        val engine = FakeInferenceEngine(blockGenerate = true)
         val router = router(directory, engine)
         val job = launch {
             router.generate("prompt", 10_000) { }
@@ -91,7 +107,8 @@ class DispatcherModelRouterTest {
     }
 
     private class FakeInferenceEngine(
-        private val block: Boolean = false,
+        private val blockLoad: Boolean = false,
+        private val blockGenerate: Boolean = false,
     ) : LocalInferenceEngine {
         override var loadedModelPath: String? = null
             private set
@@ -101,12 +118,13 @@ class DispatcherModelRouterTest {
 
         override suspend fun load(model: LocalModel) {
             loadCalls++
+            if (blockLoad) delay(30_000)
             loadedModelPath = model.file.absolutePath
         }
 
         override suspend fun generate(prompt: String, onToken: (String) -> Unit) {
             generateCalls++
-            if (block) {
+            if (blockGenerate) {
                 try {
                     delay(30_000)
                 } catch (error: CancellationException) {
