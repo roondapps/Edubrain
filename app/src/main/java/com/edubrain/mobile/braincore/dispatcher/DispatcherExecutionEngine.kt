@@ -38,7 +38,7 @@ class DispatcherExecutionEngine(
                 val intent = intentEngine.understand(command)
                 val plan = planner.plan(command, intent)
                 require(plan.subtasks.isNotEmpty()) { "Perencana tidak menghasilkan langkah kerja." }
-                validatePlan(plan)
+                TaskPlanValidator.validate(plan)
                 taskRecord = DispatcherTaskEntity(
                     id = taskId,
                     taskId = taskId,
@@ -305,15 +305,6 @@ class DispatcherExecutionEngine(
                 taskJob.cancel()
                 router.cancel()
             }
-        }
-    }
-
-    private fun validatePlan(plan: TaskPlan) {
-        val ids = plan.subtasks.map { it.id }.toSet()
-        require(ids.size == plan.subtasks.size) { "ID subtask harus unik." }
-        plan.subtasks.forEach { subtask ->
-            require(subtask.dependencies.all(ids::contains)) { "Dependensi subtask tidak ditemukan." }
-            require(subtask.id !in subtask.dependencies) { "Subtask tidak boleh bergantung pada dirinya sendiri." }
         }
     }
 
