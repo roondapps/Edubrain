@@ -34,6 +34,7 @@ data class VideoProjectDraft(
     val aspectRatio: String,
     val targetDurationSeconds: Int,
     val scenes: List<VideoSceneDraft>,
+    val aiTreatment: String = "",
     val renderStatus: VideoRenderStatus = VideoRenderStatus.STORYBOARD_READY,
 ) {
     val totalSceneDurationSeconds: Int

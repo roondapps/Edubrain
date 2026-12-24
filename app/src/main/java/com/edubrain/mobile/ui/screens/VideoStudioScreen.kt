@@ -35,6 +35,8 @@ fun VideoStudioScreen() {
     val viewModel: VideoStudioViewModel = viewModel()
     val savedProjects by viewModel.projects.collectAsState()
     val message by viewModel.message.collectAsState()
+    val aiTreatment by viewModel.aiTreatment.collectAsState()
+    val aiBusy by viewModel.aiBusy.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var aspectRatio by remember { mutableStateOf("16:9") }
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
@@ -71,7 +73,7 @@ fun VideoStudioScreen() {
         Button(
             onClick = {
                 runCatching { planner.createDraft(prompt, aspectRatio = aspectRatio) }
-                    .onSuccess { draft = it; error = null; viewModel.clearMessage() }
+                    .onSuccess { draft = it; error = null; viewModel.loadTreatment(it.aiTreatment); viewModel.clearMessage() }
                     .onFailure { error = it.message ?: "Tidak dapat membuat storyboard." }
             },
             enabled = prompt.isNotBlank(),
@@ -92,8 +94,18 @@ fun VideoStudioScreen() {
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
                     Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
-                    Button(onClick = { viewModel.saveDraft(project) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { viewModel.generateAiTreatment(project) }, enabled = !aiBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (aiBusy) "AI sedang bekerja..." else "Kembangkan dengan AI lokal")
+                    }
+                    if (aiBusy) {
+                        OutlinedButton(onClick = viewModel::cancelAiTreatment) { Text("Batalkan AI") }
+                    }
+                    Button(onClick = { viewModel.saveDraft(project.copy(aiTreatment = aiTreatment.ifBlank { project.aiTreatment })) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Simpan proyek")
+                    }
+                    if (aiTreatment.isNotBlank()) {
+                        Text("Arahan produksi dari AI lokal", style = MaterialTheme.typography.titleMedium)
+                        Text(aiTreatment)
                     }
                     Text(
                         "Ini masih storyboard, belum berupa video MP4. Pembuatan aset, animasi, audio, dan rendering menyusul.",
@@ -137,6 +149,7 @@ fun VideoStudioScreen() {
                                         draft = it
                                         prompt = it.sourcePrompt
                                         aspectRatio = it.aspectRatio
+                                        viewModel.loadTreatment(it.aiTreatment)
                                         error = null
                                     }
                                     .onFailure { error = "Data proyek tidak dapat dibuka: ${it.message}" }

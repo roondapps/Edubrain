@@ -14,6 +14,7 @@ object VideoProjectCodec {
         put("aspectRatio", project.aspectRatio)
         put("targetDurationSeconds", project.targetDurationSeconds)
         put("renderStatus", project.renderStatus.name)
+        put("aiTreatment", project.aiTreatment)
         put("scenes", JSONArray().apply {
             project.scenes.forEach { scene ->
                 put(JSONObject().apply {
@@ -54,6 +55,7 @@ object VideoProjectCodec {
             aspectRatio = root.getString("aspectRatio"),
             targetDurationSeconds = root.getInt("targetDurationSeconds"),
             scenes = scenes,
+            aiTreatment = root.optString("aiTreatment", ""),
             renderStatus = VideoRenderStatus.valueOf(root.getString("renderStatus")),
         )
     }
