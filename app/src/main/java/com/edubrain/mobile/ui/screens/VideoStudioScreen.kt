@@ -11,21 +11,30 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.edubrain.mobile.ui.viewmodel.VideoStudioViewModel
+import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
 import com.edubrain.mobile.video.VideoPromptPlanner
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun VideoStudioScreen() {
+    val viewModel: VideoStudioViewModel = viewModel()
+    val savedProjects by viewModel.projects.collectAsState()
+    val message by viewModel.message.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var aspectRatio by remember { mutableStateOf("16:9") }
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
@@ -38,12 +47,12 @@ fun VideoStudioScreen() {
     ) {
         Text("Video Studio", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Tulis ide video dalam Bahasa Indonesia. EDU BRAIN akan menyusunnya menjadi draft storyboard secara offline.",
+            "Tulis ide video dalam Bahasa Indonesia. Storyboard dapat disimpan secara lokal di ponsel.",
             style = MaterialTheme.typography.bodyMedium,
         )
         OutlinedTextField(
             value = prompt,
-            onValueChange = { prompt = it; error = null },
+            onValueChange = { prompt = it; error = null; viewModel.clearMessage() },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Perintah video") },
             placeholder = { Text("Contoh: Buat video edukasi bisnis 3D selama 2 menit tentang mengelola modal usaha...") },
@@ -62,7 +71,7 @@ fun VideoStudioScreen() {
         Button(
             onClick = {
                 runCatching { planner.createDraft(prompt, aspectRatio = aspectRatio) }
-                    .onSuccess { draft = it; error = null }
+                    .onSuccess { draft = it; error = null; viewModel.clearMessage() }
                     .onFailure { error = it.message ?: "Tidak dapat membuat storyboard." }
             },
             enabled = prompt.isNotBlank(),
@@ -71,19 +80,23 @@ fun VideoStudioScreen() {
             Text("Buat storyboard")
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         draft?.let { project ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Draft storyboard siap", style = MaterialTheme.typography.titleMedium)
+                    Text("Draft storyboard", style = MaterialTheme.typography.titleMedium)
                     Text(project.title, style = MaterialTheme.typography.titleSmall)
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
                     Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
+                    Button(onClick = { viewModel.saveDraft(project) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Simpan proyek")
+                    }
                     Text(
-                        "Ini masih storyboard, belum berupa video MP4. Pembuatan aset, animasi, audio, dan rendering akan ditambahkan pada tahap berikutnya.",
+                        "Ini masih storyboard, belum berupa video MP4. Pembuatan aset, animasi, audio, dan rendering menyusul.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -100,6 +113,38 @@ fun VideoStudioScreen() {
                         Text("Visual: ${scene.visualDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Kamera: ${scene.cameraDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Durasi: ${scene.durationSeconds} detik", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        if (savedProjects.isNotEmpty()) {
+            Text("Proyek tersimpan", style = MaterialTheme.typography.titleLarge)
+            savedProjects.forEach { saved ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(saved.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Diperbarui: ${DateFormat.getDateTimeInstance().format(Date(saved.updatedAt))}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                runCatching { VideoProjectCodec.decode(saved.draftJson) }
+                                    .onSuccess {
+                                        draft = it
+                                        prompt = it.sourcePrompt
+                                        aspectRatio = it.aspectRatio
+                                        error = null
+                                    }
+                                    .onFailure { error = "Data proyek tidak dapat dibuka: ${it.message}" }
+                            }) { Text("Buka") }
+                            OutlinedButton(onClick = { viewModel.deleteProject(saved.id) }) {
+                                Text("Hapus")
+                            }
+                        }
                     }
                 }
             }
