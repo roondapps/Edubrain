@@ -1,11 +1,27 @@
 # EDU BRAIN MOBILE
 
-AI serbaguna on-device untuk Android (offline-first) dan pusat kecerdasan EduStudio.
+EDU BRAIN adalah aplikasi AI Android **offline-first** dengan inferensi lokal melalui llama.cpp/JNI dan model GGUF yang dipilih pengguna. Aplikasi menyediakan percakapan lokal, riwayat, serta Dispatcher untuk mengklasifikasikan instruksi, menyusun subtugas, menjalankan subtugas secara berurutan, memvalidasi keluaran, dan menyimpan hasil ke database lokal.
 
-Status: **Phase 2 implementation in progress; device acceptance is pending.**
-Fitur ide Phase 1 tetap tersedia. Fondasi llama.cpp/JNI, import model GGUF lokal,
-pemeriksaan checksum, serta riwayat percakapan sedang diintegrasikan. Inferensi
-belum diverifikasi pada perangkat fisik; belum ada klaim bahwa model Qwen berjalan.
-Lihat `docs/architecture/phase1.md`, `docs/architecture/phase2.md`, dan
-`docs/installation/INSTALL.md`.
-# Edubrain
+## Status pengembangan
+
+- **Phase 1:** fondasi aplikasi, proyek/ide, pengaturan perangkat, dan CI — telah diuji pengguna.
+- **Phase 2:** fondasi model GGUF, checksum SHA-256, llama.cpp/JNI, dan riwayat percakapan — implementasi tersedia; inferensi pada perangkat fisik tetap perlu dikonfirmasi.
+- **Phase 3:** Dispatcher, antrean prioritas, rencana subtugas, progres streaming, pembatalan, validasi hasil, memori lokal, dan riwayat pekerjaan — implementasi serta build CI tersedia; penerimaan akhir pada perangkat fisik masih menunggu pengujian.
+
+## Batasan yang perlu diketahui
+
+- Model GGUF tidak disertakan dalam APK dan harus diimpor sendiri oleh pengguna.
+- Tidak ada model AI yang diunduh otomatis; setelah model diimpor, inferensi dapat berjalan tanpa internet.
+- Dispatcher saat ini adalah orkestrator tugas berbasis model lokal, bukan eksekutor shell, browser, atau IDE. Klaim riset eksternal tidak diverifikasi otomatis ketika offline.
+- Kecepatan token, konsumsi RAM, stabilitas native, dan migrasi database perlu diuji pada perangkat Android arm64 yang sebenarnya.
+
+## Build
+
+GitHub Actions membangun debug APK untuk ABI `arm64-v8a` dan menjalankan unit test. Unduh artifact `edubrain-debug-apk` dari workflow run yang sukses. Panduan instalasi: [docs/installation/INSTALL.md](docs/installation/INSTALL.md).
+
+## Dokumen
+
+- [Phase 1](docs/architecture/phase1.md)
+- [Phase 2](docs/architecture/phase2.md)
+- [Phase 3](docs/architecture/phase3-dispatcher.md)
+- [Instalasi dan pengujian perangkat](docs/installation/INSTALL.md)
