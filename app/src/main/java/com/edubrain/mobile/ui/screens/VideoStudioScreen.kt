@@ -73,7 +73,7 @@ fun VideoStudioScreen() {
         Button(
             onClick = {
                 runCatching { planner.createDraft(prompt, aspectRatio = aspectRatio) }
-                    .onSuccess { draft = it; error = null; viewModel.clearMessage() }
+                    .onSuccess { draft = it; error = null; viewModel.loadTreatment(it.aiTreatment); viewModel.clearMessage() }
                     .onFailure { error = it.message ?: "Tidak dapat membuat storyboard." }
             },
             enabled = prompt.isNotBlank(),
