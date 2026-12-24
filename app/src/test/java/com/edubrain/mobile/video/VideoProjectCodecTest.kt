@@ -2,6 +2,7 @@ package com.edubrain.mobile.video
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class VideoProjectCodecTest {
@@ -13,12 +14,39 @@ class VideoProjectCodecTest {
             aspectRatio = "9:16",
         )
 
-        val enriched = original.copy(aiTreatment = "Karakter utama memakai jaket biru; lokasi tetap konsisten.")
+        val enriched = original.copy(
+            aiTreatment = "Karakter utama memakai jaket biru; lokasi tetap konsisten.",
+            characters = listOf(
+                CharacterBible(
+                    id = "char-1",
+                    name = "Bima",
+                    role = "Tokoh utama",
+                    appearance = "Rambut hitam pendek, mata cokelat, tinggi sedang",
+                    outfit = "Jaket biru dan celana krem",
+                    colorPalette = "Biru, krem, cokelat",
+                    voiceDescription = "Suara pria muda, hangat dan jelas",
+                    personality = "Ramah, ingin tahu, tekun",
+                ),
+            ),
+        )
         val decoded = VideoProjectCodec.decode(VideoProjectCodec.encode(enriched))
 
         assertEquals(enriched, decoded)
         assertEquals(original.totalSceneDurationSeconds, decoded.totalSceneDurationSeconds)
         assertTrue(decoded.scenes.first().requiredAssets.contains("character"))
+    }
+
+    @Test
+    fun decodesOlderDraftWithoutCharacterBible() {
+        val original = VideoPromptPlanner(idFactory = { "legacy-id" }).createDraft("Video edukasi sederhana.")
+        val legacyJson = JSONObject(VideoProjectCodec.encode(original)).apply {
+            remove("characters")
+        }.toString()
+
+        val decoded = VideoProjectCodec.decode(legacyJson)
+
+        assertTrue(decoded.characters.isEmpty())
+        assertEquals(original.sourcePrompt, decoded.sourcePrompt)
     }
 
     @Test
