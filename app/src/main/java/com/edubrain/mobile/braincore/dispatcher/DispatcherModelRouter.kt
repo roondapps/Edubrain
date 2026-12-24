@@ -5,10 +5,10 @@ import com.edubrain.mobile.ai.LocalModel
 import com.edubrain.mobile.ai.ModelManager
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
 
 class DispatcherModelRouter(
     private val modelManager: ModelManager,
@@ -29,34 +29,38 @@ class DispatcherModelRouter(
         preferredModel: LocalModel? = null,
         onToken: (String) -> Unit,
     ): String = inferenceMutex.withLock {
-        val model = chooseModel(preferredModel)
-        if (inferenceEngine.loadedModelPath != model.file.absolutePath) {
-            val assessment = resources.assess(model)
-            if (!assessment.canLoad) {
-                throw InsufficientMemoryException(
-                    "RAM tersedia tidak cukup untuk model. " +
-                        "Tersedia ${assessment.snapshot.availRamBytes} byte; " +
-                        "perkiraan kebutuhan ${assessment.estimatedWorkingSetBytes} byte.",
-                )
-            }
-            inferenceEngine.load(model)
-        }
-        val output = StringBuilder()
+        require(timeoutMillis > 0) { "Batas waktu harus lebih dari nol." }
         try {
             withTimeout(timeoutMillis) {
+                val model = chooseModel(preferredModel)
+                if (inferenceEngine.loadedModelPath != model.file.absolutePath) {
+                    val assessment = resources.assess(model)
+                    if (!assessment.canLoad) {
+                        throw InsufficientMemoryException(
+                            "RAM tersedia tidak cukup untuk model. " +
+                                "Tersedia ${assessment.snapshot.availRamBytes} byte; " +
+                                "perkiraan kebutuhan ${assessment.estimatedWorkingSetBytes} byte.",
+                        )
+                    }
+                    // The timeout covers model loading as well as token generation.
+                    inferenceEngine.load(model)
+                }
+                val output = StringBuilder()
                 inferenceEngine.generate(prompt) { token ->
                     output.append(token)
                     onToken(token)
                 }
+                output.toString()
             }
         } catch (error: TimeoutCancellationException) {
             inferenceEngine.cancel()
-            throw TaskTimeoutException("Tugas melewati batas waktu ${timeoutMillis}ms.")
+            throw TaskTimeoutException(
+                "Pemuatan model atau pembuatan jawaban melewati batas waktu ${timeoutMillis}ms.",
+            )
         } catch (error: CancellationException) {
             inferenceEngine.cancel()
             throw error
         }
-        output.toString()
     }
 
     fun cancel() {
