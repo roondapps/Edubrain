@@ -107,14 +107,14 @@ fun VideoStudioScreen() {
                     Text(project.title, style = MaterialTheme.typography.titleSmall)
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
-                    Text("Rasio: \${project.aspectRatio} • \${project.scenes.size} adegan")
+                    Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
                     Text("Character Bible", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Tetapkan identitas visual dan suara karakter. Data ini ikut tersimpan dalam proyek dan menjadi acuan konsistensi adegan.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     project.characters.forEachIndexed { index, character ->
-                        Text("Karakter \${index + 1}", style = MaterialTheme.typography.titleSmall)
+                        Text("Karakter ${index + 1}", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(
                             value = character.name,
                             onValueChange = { value -> updateCharacter(index) { it.copy(name = value) } },
@@ -185,7 +185,7 @@ fun VideoStudioScreen() {
                             draft = current.copy(
                                 characters = current.characters + CharacterBible(
                                     id = UUID.randomUUID().toString(),
-                                    name = "Karakter \${current.characters.size + 1}",
+                                    name = "Karakter ${current.characters.size + 1}",
                                 ),
                             )
                         },
