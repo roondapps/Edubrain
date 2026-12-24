@@ -69,7 +69,6 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `video_projects` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `draftJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_video_projects_updatedAt` ON `video_projects` (`updatedAt`)")
             }
         }
 
