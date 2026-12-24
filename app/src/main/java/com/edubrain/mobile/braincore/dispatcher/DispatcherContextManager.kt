@@ -18,14 +18,31 @@ class DispatcherContextManager(
         previousResults: List<String>,
         conversationHistory: List<ConversationMessageEntity> = emptyList(),
     ): String {
-        val prompt = StringBuilder()
-        prompt.append("<|im_start|>system\n")
-            .append("Anda adalah EDU BRAIN. Jawab langsung menggunakan ")
-            .append(if (intent.language == "en") "Bahasa Inggris." else "Bahasa Indonesia.")
-            .append(" Jangan tampilkan proses berpikir internal. Jangan mengarang sumber.")
-            .append("<|im_end|>\n")
-        val sections = buildList {
-            add("Perintah pengguna:\n$command")
+        val system = buildString {
+            append("<|im_start|>system\n")
+            append("Anda adalah EDU BRAIN. Jawab langsung menggunakan ")
+            append(if (intent.language == "en") "Bahasa Inggris." else "Bahasa Indonesia.")
+            append(" Jangan tampilkan proses berpikir internal. Jangan mengarang sumber.")
+            append("<|im_end|>\n<|im_start|>user\n")
+        }
+        val suffix = "\n/no_think<|im_end|>\n<|im_start|>assistant\n"
+        val bodyBudget = maximumCharacters - system.length - suffix.length
+
+        val mandatorySections = listOf(
+            "Perintah pengguna:\n$command",
+            "Langkah saat ini: ${step.title}\nMasukan: ${step.input}\n" +
+                "Hasil yang diharapkan: ${step.expectedOutput}\n" +
+                "Kriteria keberhasilan: ${step.successCriteria}",
+        )
+        val mandatoryBody = mandatorySections.joinToString("\n\n")
+        require(mandatoryBody.length <= bodyBudget) {
+            "Perintah dan langkah aktif terlalu panjang untuk batas konteks $maximumCharacters karakter."
+        }
+
+        val optionalSections = buildList {
+            if (previousResults.isNotEmpty()) {
+                add("Hasil langkah sebelumnya:\n" + previousResults.joinToString("\n\n"))
+            }
             if (memories.isNotEmpty()) {
                 add("Konteks relevan:\n" + memories.joinToString("\n") { "- ${it.content}" })
             }
@@ -37,20 +54,25 @@ class DispatcherContextManager(
                         },
                 )
             }
-            if (previousResults.isNotEmpty()) {
-                add("Hasil langkah sebelumnya:\n" + previousResults.joinToString("\n\n"))
-            }
-            add(
-                "Langkah saat ini: ${step.title}\nMasukan: ${step.input}\n" +
-                    "Hasil yang diharapkan: ${step.expectedOutput}\n" +
-                    "Kriteria keberhasilan: ${step.successCriteria}",
-            )
         }
-        val available = (maximumCharacters - prompt.length - 96).coerceAtLeast(0)
-        val body = sections.joinToString("\n\n").take(available)
-        prompt.append("<|im_start|>user\n")
-            .append(body)
-            .append("\n/no_think<|im_end|>\n<|im_start|>assistant\n")
-        return prompt.toString()
+
+        val body = StringBuilder(mandatoryBody)
+        for (section in optionalSections) {
+            val separator = "\n\n"
+            val remaining = bodyBudget - body.length
+            if (remaining <= separator.length) break
+            val availableForSection = remaining - separator.length
+            body.append(separator)
+            if (section.length <= availableForSection) {
+                body.append(section)
+            } else {
+                if (availableForSection > 1) {
+                    body.append(section.take(availableForSection - 1)).append('…')
+                }
+                break
+            }
+        }
+
+        return system + body + suffix
     }
 }
