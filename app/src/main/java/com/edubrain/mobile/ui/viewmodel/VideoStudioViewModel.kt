@@ -62,7 +62,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                     timeoutMillis = AI_TIMEOUT_MILLIS,
                     preferredModel = model,
                 ) { token ->
-                    _aiTreatment.value += token
+                    _aiTreatment.value = _aiTreatment.value + token
                 }
                 if (result.isBlank()) throw IllegalStateException("Model tidak menghasilkan arahan produksi.")
                 _aiTreatment.value = result.trim()
