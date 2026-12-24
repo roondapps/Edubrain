@@ -25,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edubrain.mobile.ui.viewmodel.VideoStudioViewModel
+import com.edubrain.mobile.video.CharacterBible
 import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
 import com.edubrain.mobile.video.VideoPromptPlanner
 import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
 
 @Composable
 fun VideoStudioScreen() {
@@ -45,6 +47,15 @@ fun VideoStudioScreen() {
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val planner = remember { VideoPromptPlanner() }
+
+    fun updateCharacter(index: Int, update: (CharacterBible) -> CharacterBible) {
+        val current = draft ?: return
+        draft = current.copy(
+            characters = current.characters.mapIndexed { itemIndex, character ->
+                if (itemIndex == index) update(character) else character
+            },
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -96,7 +107,90 @@ fun VideoStudioScreen() {
                     Text(project.title, style = MaterialTheme.typography.titleSmall)
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
-                    Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
+                    Text("Rasio: \${project.aspectRatio} • \${project.scenes.size} adegan")
+                    Text("Character Bible", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Tetapkan identitas visual dan suara karakter. Data ini ikut tersimpan dalam proyek dan menjadi acuan konsistensi adegan.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    project.characters.forEachIndexed { index, character ->
+                        Text("Karakter \${index + 1}", style = MaterialTheme.typography.titleSmall)
+                        OutlinedTextField(
+                            value = character.name,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(name = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Nama karakter") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = character.role,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(role = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Peran") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = character.appearance,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(appearance = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Ciri fisik dan wajah") },
+                            minLines = 2,
+                        )
+                        OutlinedTextField(
+                            value = character.outfit,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(outfit = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Pakaian dan aksesori") },
+                            minLines = 2,
+                        )
+                        OutlinedTextField(
+                            value = character.colorPalette,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(colorPalette = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Palet warna") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = character.voiceDescription,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(voiceDescription = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Deskripsi suara") },
+                            minLines = 2,
+                        )
+                        OutlinedTextField(
+                            value = character.personality,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(personality = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Kepribadian") },
+                            minLines = 2,
+                        )
+                        OutlinedTextField(
+                            value = character.continuityRules,
+                            onValueChange = { value -> updateCharacter(index) { it.copy(continuityRules = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Aturan konsistensi") },
+                            minLines = 2,
+                        )
+                        if (project.characters.size > 1) {
+                            OutlinedButton(
+                                onClick = {
+                                    draft = project.copy(characters = project.characters.filterIndexed { itemIndex, _ -> itemIndex != index })
+                                },
+                            ) { Text("Hapus karakter ini") }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val current = draft ?: project
+                            draft = current.copy(
+                                characters = current.characters + CharacterBible(
+                                    id = UUID.randomUUID().toString(),
+                                    name = "Karakter \${current.characters.size + 1}",
+                                ),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (project.characters.isEmpty()) "Tambah karakter pertama" else "Tambah karakter") }
                     Text("Model AI lokal", style = MaterialTheme.typography.titleSmall)
                     if (models.isEmpty()) {
                         Text("Belum ada model GGUF. Impor model melalui menu Create.")
