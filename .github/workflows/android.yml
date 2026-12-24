@@ -74,6 +74,24 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Verify Rust JNI library inside APK
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          VERIFY_DIR="$(mktemp -d)"
+          unzip -q "$APK" 'lib/arm64-v8a/libedubrain_rust_core.so' -d "$VERIFY_DIR"
+          LIB="$VERIFY_DIR/lib/arm64-v8a/libedubrain_rust_core.so"
+          test -s "$LIB"
+          LLVM_BIN="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$LLVM_BIN/llvm-readelf" -h "$LIB" | grep -q 'AArch64'
+          "$LLVM_BIN/llvm-nm" -D --defined-only "$LIB" > "$VERIFY_DIR/exports.txt"
+          grep -q 'Java_com_edubrain_mobile_braincore_dispatcher_RustDispatcherCoreNative_abiVersion' "$VERIFY_DIR/exports.txt"
+          grep -q 'Java_com_edubrain_mobile_braincore_dispatcher_RustDispatcherCoreNative_selectNextReady' "$VERIFY_DIR/exports.txt"
+          grep -q 'edubrain_core_abi_version' "$VERIFY_DIR/exports.txt"
+          grep -q 'edubrain_core_select_next_ready' "$VERIFY_DIR/exports.txt"
+          echo "Rust JNI library is packaged for ARM64 and exports both JNI and Rust core entry points."
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
