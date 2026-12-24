@@ -28,6 +28,7 @@ import com.edubrain.mobile.ui.screens.ChannelScreen
 import com.edubrain.mobile.ui.screens.CreateScreen
 import com.edubrain.mobile.ui.screens.ProjectsScreen
 import com.edubrain.mobile.ui.screens.SettingsScreen
+import com.edubrain.mobile.ui.screens.VideoStudioScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +76,7 @@ fun EduBrainApp() {
         ) {
             composable(Destination.Create.route) { CreateScreen() }
             composable(Destination.Projects.route) { ProjectsScreen() }
+            composable(Destination.Video.route) { VideoStudioScreen() }
             composable(Destination.Assets.route) { AssetsScreen() }
             composable(Destination.Channel.route) { ChannelScreen() }
             composable(Destination.Business.route) { BusinessScreen() }
