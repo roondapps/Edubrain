@@ -12,6 +12,24 @@
 #include <unordered_map>
 #include <vector>
 
+#if defined(EDUBRAIN_RUST_CORE_LINKED)
+extern "C" {
+uint32_t edubrain_core_abi_version();
+uint8_t edubrain_core_priority_rank(uint8_t priority);
+bool edubrain_core_timeout_is_valid(uint64_t timeout_ms);
+}
+#else
+// Keeps local Android builds working when the optional Rust toolchain has not
+// been installed. CI builds and links the real Rust static library.
+extern "C" uint32_t edubrain_core_abi_version() { return 0; }
+extern "C" uint8_t edubrain_core_priority_rank(uint8_t priority) {
+    return priority <= 3 ? priority : 0;
+}
+extern "C" bool edubrain_core_timeout_is_valid(uint64_t timeout_ms) {
+    return timeout_ms > 0;
+}
+#endif
+
 namespace {
 
 struct ModelSession {
@@ -154,6 +172,23 @@ bool emitPendingUtf8(
 }
 
 }  // namespace
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_edubrain_mobile_ai_LlamaCppNative_rustAbiVersion(JNIEnv *, jobject) {
+    return static_cast<jint>(edubrain_core_abi_version());
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_edubrain_mobile_ai_LlamaCppNative_rustPriorityRank(JNIEnv *, jobject, jint priority) {
+    return static_cast<jint>(edubrain_core_priority_rank(static_cast<uint8_t>(priority)));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_edubrain_mobile_ai_LlamaCppNative_rustTimeoutIsValid(
+    JNIEnv *, jobject, jlong timeoutMillis) {
+    return edubrain_core_timeout_is_valid(static_cast<uint64_t>(timeoutMillis))
+        ? JNI_TRUE : JNI_FALSE;
+}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_edubrain_mobile_ai_LlamaCppNative_loadModel(
