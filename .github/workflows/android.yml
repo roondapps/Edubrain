@@ -40,9 +40,8 @@ jobs:
         run: sdkmanager --install "cmake;3.22.1"
 
       - name: Build Rust core for Android arm64
-        env:
-          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang
         run: |
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
           cargo build --manifest-path rust-core/Cargo.toml --release --target aarch64-linux-android
           mkdir -p app/build/rust
           cp rust-core/target/aarch64-linux-android/release/libedubrain_core.a app/build/rust/
