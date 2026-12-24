@@ -13,9 +13,10 @@ class VideoProjectCodecTest {
             aspectRatio = "9:16",
         )
 
-        val decoded = VideoProjectCodec.decode(VideoProjectCodec.encode(original))
+        val enriched = original.copy(aiTreatment = "Karakter utama memakai jaket biru; lokasi tetap konsisten.")
+        val decoded = VideoProjectCodec.decode(VideoProjectCodec.encode(enriched))
 
-        assertEquals(original, decoded)
+        assertEquals(enriched, decoded)
         assertEquals(original.totalSceneDurationSeconds, decoded.totalSceneDurationSeconds)
         assertTrue(decoded.scenes.first().requiredAssets.contains("character"))
     }
