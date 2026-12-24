@@ -65,7 +65,7 @@ class DispatcherExecutionEngineTest {
         val progress = engine.execute("1. Tentukan tujuan\n2. Tulis ringkasan").toList()
 
         assertEquals(2, inference.generationCalls)
-        assertTrue(progress.any { it.status == DispatcherTaskStatus.RUNNING && it.streamedOutput == "Jawaban " })
+        assertTrue(progress.any { it.status == DispatcherTaskStatus.RUNNING && it.streamedOutput == "Jawaban 1" })
         assertEquals(DispatcherTaskStatus.COMPLETED, progress.last().status)
         assertEquals("Jawaban 1\n\nJawaban 2", tasks.records.values.single { it.subtaskId == null }.output)
         assertEquals("Jawaban 1\n\nJawaban 2", conversations.records.last().content)
