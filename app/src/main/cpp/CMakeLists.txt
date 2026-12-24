@@ -23,4 +23,12 @@ FetchContent_MakeAvailable(llama_cpp)
 
 add_library(edubrain_inference SHARED llama_jni.cpp)
 target_compile_features(edubrain_inference PRIVATE cxx_std_17)
-target_link_libraries(edubrain_inference PRIVATE llama android log)
+
+set(RUST_CORE_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/rust/libedubrain_core.a")
+if(EXISTS "${RUST_CORE_LIB}")
+    target_compile_definitions(edubrain_inference PRIVATE EDUBRAIN_RUST_CORE_LINKED=1)
+    target_link_libraries(edubrain_inference PRIVATE "${RUST_CORE_LIB}" llama android log dl m)
+else()
+    message(STATUS "Rust core archive not found; using safe JNI fallback for local builds.")
+    target_link_libraries(edubrain_inference PRIVATE llama android log)
+endif()
