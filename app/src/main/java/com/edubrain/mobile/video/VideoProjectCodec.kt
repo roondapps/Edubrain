@@ -15,6 +15,21 @@ object VideoProjectCodec {
         put("targetDurationSeconds", project.targetDurationSeconds)
         put("renderStatus", project.renderStatus.name)
         put("aiTreatment", project.aiTreatment)
+        put("characters", JSONArray().apply {
+            project.characters.forEach { character ->
+                put(JSONObject().apply {
+                    put("id", character.id)
+                    put("name", character.name)
+                    put("role", character.role)
+                    put("appearance", character.appearance)
+                    put("outfit", character.outfit)
+                    put("colorPalette", character.colorPalette)
+                    put("voiceDescription", character.voiceDescription)
+                    put("personality", character.personality)
+                    put("continuityRules", character.continuityRules)
+                })
+            }
+        })
         put("scenes", JSONArray().apply {
             project.scenes.forEach { scene ->
                 put(JSONObject().apply {
@@ -56,6 +71,25 @@ object VideoProjectCodec {
             targetDurationSeconds = root.getInt("targetDurationSeconds"),
             scenes = scenes,
             aiTreatment = root.optString("aiTreatment", ""),
+            characters = root.optJSONArray("characters")?.let { characters ->
+                (0 until characters.length()).map { index ->
+                    val character = characters.getJSONObject(index)
+                    CharacterBible(
+                        id = character.getString("id"),
+                        name = character.getString("name"),
+                        role = character.optString("role", "Karakter utama"),
+                        appearance = character.optString("appearance", ""),
+                        outfit = character.optString("outfit", ""),
+                        colorPalette = character.optString("colorPalette", ""),
+                        voiceDescription = character.optString("voiceDescription", ""),
+                        personality = character.optString("personality", ""),
+                        continuityRules = character.optString(
+                            "continuityRules",
+                            "Pertahankan wajah, proporsi tubuh, rambut, pakaian, dan warna pada semua adegan.",
+                        ),
+                    )
+                }
+            } ?: emptyList(),
             renderStatus = VideoRenderStatus.valueOf(root.getString("renderStatus")),
         )
     }
