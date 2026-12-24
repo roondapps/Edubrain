@@ -13,8 +13,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ConversationMessageEntity::class,
         DispatcherTaskEntity::class,
         DispatcherMemoryEntity::class,
+        VideoProjectEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun dispatcherDao(): DispatcherDao
     abstract fun dispatcherMemoryDao(): DispatcherMemoryDao
+    abstract fun videoProjectDao(): VideoProjectDao
 
     companion object {
         @Volatile
@@ -36,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(MIGRATION_1_2)
                     .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }
@@ -58,6 +61,15 @@ abstract class AppDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS `index_conversation_messages_conversationId_createdAt` " +
                         "ON `conversation_messages` (`conversationId`, `createdAt`)",
                 )
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `video_projects` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `draftJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_video_projects_updatedAt` ON `video_projects` (`updatedAt`)")
             }
         }
 
