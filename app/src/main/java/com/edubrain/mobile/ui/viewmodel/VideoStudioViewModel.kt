@@ -3,6 +3,7 @@ package com.edubrain.mobile.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.edubrain.mobile.ai.LocalModel
 import com.edubrain.mobile.braincore.dispatcher.DispatcherContainer
 import com.edubrain.mobile.database.AppDatabase
 import com.edubrain.mobile.database.VideoProjectEntity
@@ -29,17 +30,59 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
     val aiTreatment: StateFlow<String> = _aiTreatment.asStateFlow()
     private val _aiBusy = MutableStateFlow(false)
     val aiBusy: StateFlow<Boolean> = _aiBusy.asStateFlow()
+    private val _models = MutableStateFlow<List<LocalModel>>(emptyList())
+    val models: StateFlow<List<LocalModel>> = _models.asStateFlow()
+    private val _selectedModelName = MutableStateFlow<String?>(null)
+    val selectedModelName: StateFlow<String?> = _selectedModelName.asStateFlow()
     private var aiJob: Job? = null
+
+    init {
+        refreshModels()
+    }
+
+    fun refreshModels() {
+        viewModelScope.launch {
+            try {
+                val available = brain.modelManager.listModels()
+                _models.value = available
+                val current = _selectedModelName.value
+                _selectedModelName.value = available.firstOrNull {
+                    it.fileName == current && it.isIntact
+                }?.fileName ?: available.firstOrNull { it.isIntact }?.fileName
+                if (available.none { it.isIntact }) {
+                    _message.value = "Belum ada model GGUF valid. Impor model melalui menu Create."
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _message.value = "Gagal membaca model lokal: ${error.message ?: "kesalahan tidak diketahui"}"
+            }
+        }
+    }
+
+    fun selectModel(fileName: String) {
+        val model = _models.value.firstOrNull { it.fileName == fileName && it.isIntact }
+        if (model != null && !_aiBusy.value) {
+            _selectedModelName.value = model.fileName
+            _message.value = "Model Video Studio dipilih: ${model.fileName}"
+        }
+    }
 
     fun generateAiTreatment(draft: VideoProjectDraft) {
         if (_aiBusy.value) return
+        val model = _models.value.firstOrNull {
+            it.fileName == _selectedModelName.value && it.isIntact
+        }
+        if (model == null) {
+            _message.value = "Pilih model GGUF yang valid terlebih dahulu."
+            refreshModels()
+            return
+        }
         aiJob = viewModelScope.launch {
             _aiBusy.value = true
             _aiTreatment.value = ""
-            _message.value = "Memeriksa model AI lokal..."
+            _message.value = "Menyiapkan model ${model.fileName}..."
             try {
-                val model = brain.router.availableModels().firstOrNull()
-                    ?: throw IllegalStateException("Belum ada model GGUF valid. Impor model melalui menu Create terlebih dahulu.")
                 val prompt = buildString {
                     appendLine("Anda adalah sutradara dan penulis storyboard video profesional.")
                     appendLine("Jawab sepenuhnya dalam Bahasa Indonesia.")
@@ -56,7 +99,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                         appendLine("Kamera awal: ${scene.cameraDirection}")
                     }
                 }
-                _message.value = "AI lokal sedang mengembangkan arahan produksi..."
+                _message.value = "AI lokal (${model.fileName}) sedang mengembangkan arahan produksi..."
                 val result = brain.router.generate(
                     prompt = prompt,
                     timeoutMillis = AI_TIMEOUT_MILLIS,
@@ -66,7 +109,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (result.isBlank()) throw IllegalStateException("Model tidak menghasilkan arahan produksi.")
                 _aiTreatment.value = result.trim()
-                _message.value = "Arahan produksi AI selesai. Simpan proyek untuk menyimpan hasilnya."
+                _message.value = "Arahan produksi selesai dengan ${model.fileName}. Simpan proyek untuk menyimpan hasilnya."
             } catch (error: CancellationException) {
                 brain.router.cancel()
                 _message.value = "Pembuatan arahan AI dibatalkan."

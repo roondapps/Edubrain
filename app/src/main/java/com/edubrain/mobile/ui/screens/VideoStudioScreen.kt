@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +38,8 @@ fun VideoStudioScreen() {
     val message by viewModel.message.collectAsState()
     val aiTreatment by viewModel.aiTreatment.collectAsState()
     val aiBusy by viewModel.aiBusy.collectAsState()
+    val models by viewModel.models.collectAsState()
+    val selectedModelName by viewModel.selectedModelName.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var aspectRatio by remember { mutableStateOf("16:9") }
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
@@ -94,13 +97,47 @@ fun VideoStudioScreen() {
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
                     Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
-                    Button(onClick = { viewModel.generateAiTreatment(project) }, enabled = !aiBusy, modifier = Modifier.fillMaxWidth()) {
+                    Text("Model AI lokal", style = MaterialTheme.typography.titleSmall)
+                    if (models.isEmpty()) {
+                        Text("Belum ada model GGUF. Impor model melalui menu Create.")
+                    } else {
+                        models.forEach { model ->
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = selectedModelName == model.fileName,
+                                    onClick = { viewModel.selectModel(model.fileName) },
+                                    enabled = model.isIntact && !aiBusy,
+                                )
+                                Column {
+                                    Text(model.fileName)
+                                    Text(
+                                        if (model.isIntact) "${model.sizeBytes / (1024 * 1024)} MB · SHA-256 valid"
+                                        else "GGUF/checksum tidak valid",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (model.isIntact) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = viewModel::refreshModels, enabled = !aiBusy) {
+                        Text("Muat ulang daftar model")
+                    }
+                    Button(
+                        onClick = { viewModel.generateAiTreatment(project) },
+                        enabled = !aiBusy && selectedModelName != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(if (aiBusy) "AI sedang bekerja..." else "Kembangkan dengan AI lokal")
                     }
                     if (aiBusy) {
                         OutlinedButton(onClick = viewModel::cancelAiTreatment) { Text("Batalkan AI") }
                     }
-                    Button(onClick = { viewModel.saveDraft(project.copy(aiTreatment = aiTreatment.ifBlank { project.aiTreatment })) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { viewModel.saveDraft(project.copy(aiTreatment = aiTreatment.ifBlank { project.aiTreatment })) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text("Simpan proyek")
                     }
                     if (aiTreatment.isNotBlank()) {
