@@ -60,7 +60,7 @@ class VideoPromptPlanner(
             id = idFactory(),
             title = title,
             sourcePrompt = cleanPrompt,
-            language = if (containsIndonesianWords(cleanPrompt)) "id" else "id",
+            language = "id",
             visualStyle = style,
             aspectRatio = aspectRatio,
             targetDurationSeconds = duration,
@@ -130,10 +130,5 @@ class VideoPromptPlanner(
             index == 1 -> "Establishing shot, kamera perlahan mendekat"
             index % 2 == 0 -> "Medium shot, gerakan kamera halus"
             else -> "Wide shot, pan perlahan mengikuti fokus adegan"
-        }
-
-    private fun containsIndonesianWords(prompt: String): Boolean =
-        prompt.lowercase().split(Regex("""\W+""")).any {
-            it in setOf("buat", "video", "dengan", "untuk", "dan", "yang", "bahasa", "menit")
         }
 }
