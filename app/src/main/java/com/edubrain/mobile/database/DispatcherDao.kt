@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -19,6 +20,12 @@ interface DispatcherDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(tasks: List<DispatcherTaskEntity>)
+
+    @Transaction
+    suspend fun upsertTaskWithSubtasks(task: DispatcherTaskEntity, subtasks: List<DispatcherTaskEntity>) {
+        upsert(task)
+        upsertAll(subtasks)
+    }
 
     @Query(
         "UPDATE dispatcher_tasks SET status = :status, output = :output, modelName = :modelName, " +

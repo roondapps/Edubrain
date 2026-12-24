@@ -56,7 +56,6 @@ class DispatcherExecutionEngine(
                     updatedAt = now,
                     error = null,
                 )
-                taskDao.upsert(taskRecord!!)
                 val queued = plan.subtasks.map { subtask ->
                     val brainTask = BrainTask(
                         id = subtask.id,
@@ -84,7 +83,7 @@ class DispatcherExecutionEngine(
                         error = null,
                     )
                 }
-                taskDao.upsertAll(queued)
+                taskDao.upsertTaskWithSubtasks(taskRecord!!, queued)
                 trySend(TaskProgress(taskId, null, DispatcherTaskStatus.QUEUED, message = plan.summary))
                 val queue = queueFactory()
                 val byId = plan.subtasks.associateBy { it.id }
