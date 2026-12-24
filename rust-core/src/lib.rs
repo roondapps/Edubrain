@@ -116,6 +116,45 @@ mod tests {
     }
 
     #[test]
+    fn ready_selection_prefers_priority_then_fifo() {
+        let priorities = [1, 3, 3, 2];
+        let sequences = [0, 9, 4, 1];
+        let ready = [1, 1, 1, 1];
+        let selected = unsafe {
+            edubrain_core_select_next_ready(
+                priorities.as_ptr(), sequences.as_ptr(), ready.as_ptr(), priorities.len(),
+            )
+        };
+        assert_eq!(selected, 2);
+    }
+
+    #[test]
+    fn ready_selection_skips_blocked_tasks() {
+        let priorities = [3, 2, 1];
+        let sequences = [0, 1, 2];
+        let ready = [0, 1, 1];
+        let selected = unsafe {
+            edubrain_core_select_next_ready(
+                priorities.as_ptr(), sequences.as_ptr(), ready.as_ptr(), priorities.len(),
+            )
+        };
+        assert_eq!(selected, 1);
+    }
+
+    #[test]
+    fn ready_selection_returns_minus_one_when_nothing_is_ready() {
+        let priorities = [3, 2];
+        let sequences = [0, 1];
+        let ready = [0, 0];
+        let selected = unsafe {
+            edubrain_core_select_next_ready(
+                priorities.as_ptr(), sequences.as_ptr(), ready.as_ptr(), priorities.len(),
+            )
+        };
+        assert_eq!(selected, -1);
+    }
+
+    #[test]
     fn c_abi_is_callable() {
         assert_eq!(edubrain_core_abi_version(), 1);
         assert_eq!(edubrain_core_priority_rank(3), 3);
