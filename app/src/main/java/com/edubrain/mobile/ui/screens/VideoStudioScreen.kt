@@ -18,6 +18,7 @@ import androidx.compose.material3.RadioButton
 import com.edubrain.mobile.ui.components.SceneAnimationPreview
 import com.edubrain.mobile.ui.components.Scene3DAnimationPreview
 import com.edubrain.mobile.ui.components.AudioClipPreviewButton
+import com.edubrain.mobile.ui.components.AudioTimelinePlaybackButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -575,6 +576,17 @@ fun VideoStudioScreen() {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Audio Timeline", style = MaterialTheme.typography.titleMedium)
+                        if (audioTimeline.isValid && audioTimeline.clips.isNotEmpty()) {
+                            AudioTimelinePlaybackButton(
+                                clips = audioTimeline.clips,
+                                assets = availableAssets,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                "Pemutaran menjadwalkan semua klip pada waktu proyek dan memungkinkan track bertumpuk berbunyi bersamaan. Ini pratinjau audio, belum menyatukan audio dengan video hasil render.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         audioTimeline.clips.forEach { clip ->
                             Text(
                                 "${clip.label}: ${formatTimelineTime(clip.timelineStartMillis)} – ${formatTimelineTime(clip.timelineEndMillis)} · volume ${(clip.volume * 100).toInt()}% ${if (clip.muted) "· bisu" else ""}",
