@@ -585,7 +585,7 @@ fun VideoStudioScreen() {
                             Text("${issue.code}: ${issue.message}", color = MaterialTheme.colorScheme.error)
                         }
                         if (audioTimeline.isValid) {
-                            Text("Penempatan audio valid. Audio belum diputar atau dicampur.", color = MaterialTheme.colorScheme.primary)
+                            Text("Penempatan audio valid. Potongan audio dapat dipratinjau; sinkronisasi timeline dan mixing belum tersedia.", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
