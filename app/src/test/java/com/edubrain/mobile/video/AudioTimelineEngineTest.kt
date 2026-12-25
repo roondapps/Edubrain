@@ -17,7 +17,7 @@ class AudioTimelineEngineTest {
             scene.copy(
                 durationSeconds = 5,
                 audioClips = if (index == 0) listOf(
-                    AudioClipDraft("clip-1", "audio-1", 1_000L, 500L, 3_500L, 0.7f),
+                    AudioClipDraft("clip-1", "audio-1", 1_000L, 500L, 3_500L, 0.7f, fadeInMillis = 500L, fadeOutMillis = 500L),
                 ) else listOf(
                     AudioClipDraft("clip-2", "audio-1", 0L, 0L, 2_000L),
                 ),
@@ -36,6 +36,8 @@ class AudioTimelineEngineTest {
         assertEquals(5_000L, plan.clips[1].timelineStartMillis)
         assertEquals(7_000L, plan.clips[1].timelineEndMillis)
         assertEquals(0.7f, plan.clips[0].volume)
+        assertEquals(500L, plan.clips[0].fadeInMillis)
+        assertEquals(500L, plan.clips[0].fadeOutMillis)
     }
 
     @Test
