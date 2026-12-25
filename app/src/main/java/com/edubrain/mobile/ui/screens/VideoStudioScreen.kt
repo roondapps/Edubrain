@@ -375,4 +375,10 @@ fun VideoStudioScreen() {
     }
 }
 
-private fun formatTimelineTime(milliseconds: Long): String {\n    val totalSeconds = milliseconds / 1_000L\n    val minutes = totalSeconds / 60L\n    val seconds = totalSeconds % 60L\n    val millis = milliseconds % 1_000L\n    return "%02d:%02d.%03d".format(minutes, seconds, millis)\n}\n
+private fun formatTimelineTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds / 1_000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    val millis = milliseconds % 1_000L
+    return "%02d:%02d.%03d".format(minutes, seconds, millis)
+}
