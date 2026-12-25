@@ -140,14 +140,14 @@ fun SceneAnimationPreview(
             ) { Text(if (isPlaying) "Jeda" else "Putar") }
             OutlinedButton(
                 onClick = {
-                    isPlaying = 0f
+                    isPlaying = false
                     localTimeSeconds = 0f
                 },
             ) { Text("Awal") }
         }
         Slider(
             value = localTimeSeconds.coerceIn(0f, duration.toFloat()),
-            onValueChange = { isPlaying = 0f; localTimeSeconds = it },
+            onValueChange = { isPlaying = false; localTimeSeconds = it },
             valueRange = 0f..duration.toFloat(),
         )
         Text(
