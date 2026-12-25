@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.edubrain.mobile.video.AnimatedTargetState
 import com.edubrain.mobile.video.SceneAnimationPlan
 import com.edubrain.mobile.video.SceneRuntimeStateEvaluator
