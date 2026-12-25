@@ -30,6 +30,7 @@ import com.edubrain.mobile.video.CharacterBible
 import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
 import com.edubrain.mobile.video.VideoPromptPlanner
+import com.edubrain.mobile.video.SceneTimelineEngine
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
@@ -49,6 +50,13 @@ fun VideoStudioScreen() {
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val planner = remember { VideoPromptPlanner() }
+
+    fun updateScene(index: Int, update: (com.edubrain.mobile.video.VideoSceneDraft) -> com.edubrain.mobile.video.VideoSceneDraft) {
+        val current = draft ?: return
+        draft = current.copy(
+            scenes = current.scenes.map { scene -> if (scene.index == index) update(scene) else scene },
+        )
+    }
 
     fun updateCharacter(index: Int, update: (CharacterBible) -> CharacterBible) {
         val current = draft ?: return
@@ -100,6 +108,7 @@ fun VideoStudioScreen() {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         draft?.let { project ->
+            val timeline = SceneTimelineEngine().compile(project, availableAssets)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -276,6 +285,25 @@ fun VideoStudioScreen() {
                     )
                 }
             }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Scene Timeline", style = MaterialTheme.typography.titleMedium)
+                    Text("Durasi terhitung: ${formatTimelineTime(timeline.durationMillis)} · ${timeline.scenes.size} adegan")
+                    if (timeline.issues.isEmpty()) {
+                        Text("Struktur timeline valid.", color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        timeline.issues.forEach { issue ->
+                            Text("${issue.code}: ${issue.message}", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    timeline.scenes.forEach { segment ->
+                        Text("Adegan ${segment.sceneIndex}: ${formatTimelineTime(segment.startMillis)} – ${formatTimelineTime(segment.endMillis)}")
+                        timeline.assetClips.filter { it.sceneIndex == segment.sceneIndex }.forEach { clip ->
+                            Text("  · ${clip.track.name}: ${clip.label}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             project.scenes.forEach { scene ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -287,6 +315,26 @@ fun VideoStudioScreen() {
                         Text("Visual: ${scene.visualDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Kamera: ${scene.cameraDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Durasi: ${scene.durationSeconds} detik", style = MaterialTheme.typography.labelMedium)
+                        Text("Aset untuk adegan ini", style = MaterialTheme.typography.labelLarge)
+                        val sceneEligibleAssets = availableAssets.filter { it.id in project.assetIds }
+                        if (sceneEligibleAssets.isEmpty()) {
+                            Text("Pilih aset proyek terlebih dahulu di bagian Aset proyek.")
+                        } else {
+                            sceneEligibleAssets.forEach { asset ->
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = asset.id in scene.assetIds,
+                                        onCheckedChange = { checked ->
+                                            updateScene(scene.index) { current ->
+                                                val ids = if (checked) current.assetIds + asset.id else current.assetIds - asset.id
+                                                current.copy(assetIds = ids)
+                                            }
+                                        },
+                                    )
+                                    Text("${asset.name} · ${asset.type}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -325,4 +373,12 @@ fun VideoStudioScreen() {
             }
         }
     }
+}
+
+private fun formatTimelineTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds / 1_000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    val millis = milliseconds % 1_000L
+    return "%02d:%02d.%03d".format(minutes, seconds, millis)
 }

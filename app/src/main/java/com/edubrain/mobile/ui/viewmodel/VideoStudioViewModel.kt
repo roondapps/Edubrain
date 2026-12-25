@@ -120,6 +120,10 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                         appendLine("Narasi: ${scene.narration}")
                         appendLine("Visual awal: ${scene.visualDirection}")
                         appendLine("Kamera awal: ${scene.cameraDirection}")
+                        val sceneAssets = assets.value.filter { it.id in scene.assetIds }
+                        if (sceneAssets.isNotEmpty()) {
+                            appendLine("Aset khusus adegan ini: ${sceneAssets.joinToString { "${it.name} (${it.type})" }}")
+                        }
                     }
                 }
                 _message.value = "AI lokal (${model.fileName}) sedang mengembangkan arahan produksi..."

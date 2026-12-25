@@ -23,6 +23,7 @@ data class VideoSceneDraft(
     val cameraDirection: String,
     val durationSeconds: Int,
     val requiredAssets: Set<String>,
+    val assetIds: Set<String> = emptySet(),
 )
 
 /** Stable visual identity reused across every scene in a project. */

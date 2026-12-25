@@ -41,6 +41,7 @@ object VideoProjectCodec {
                     put("cameraDirection", scene.cameraDirection)
                     put("durationSeconds", scene.durationSeconds)
                     put("requiredAssets", JSONArray(scene.requiredAssets.toList()))
+                    put("assetIds", JSONArray(scene.assetIds.toList()))
                 })
             }
         })
@@ -60,6 +61,9 @@ object VideoProjectCodec {
                 cameraDirection = scene.getString("cameraDirection"),
                 durationSeconds = scene.getInt("durationSeconds"),
                 requiredAssets = (0 until assets.length()).map { assets.getString(it) }.toSet(),
+                assetIds = scene.optJSONArray("assetIds")?.let { values ->
+                    (0 until values.length()).map { values.getString(it) }.toSet()
+                } ?: emptySet(),
             )
         }
         return VideoProjectDraft(
