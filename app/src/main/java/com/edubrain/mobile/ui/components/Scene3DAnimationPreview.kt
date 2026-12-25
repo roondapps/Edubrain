@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,8 @@ fun Scene3DAnimationPreview(
 ) {
     var localTimeSeconds by remember(sceneIndex, plan, targetId) { mutableFloatStateOf(0f) }
     var isPlaying by remember(sceneIndex, plan, targetId) { mutableStateOf(false) }
+    var clipIndexText by remember(filePath) { mutableStateOf("0") }
+    val clipIndex = clipIndexText.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val duration = durationSeconds.coerceAtLeast(1)
     LaunchedEffect(isPlaying, duration, sceneIndex, plan, targetId) {
         while (isPlaying) {
@@ -68,12 +71,23 @@ fun Scene3DAnimationPreview(
     ) {
         Text("Pratinjau animasi 3D · $targetName", style = MaterialTheme.typography.labelLarge)
         Text(
-            "Transformasi posisi, rotasi, dan skala diterapkan ke root model GLB. Opacity belum diterapkan ke material 3D.",
+            "Keyframe menggerakkan root model. Jika file GLB memiliki rig dan klip animasi, klip tulang bawaan juga dapat diputar mengikuti waktu pratinjau.",
             style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedTextField(
+            value = clipIndexText,
+            onValueChange = { value -> if (value.isEmpty() || value.all(Char::isDigit)) clipIndexText = value },
+            label = { Text("Indeks animasi GLB (mulai dari 0)") },
+            supportingText = { Text("Gunakan 0 untuk klip pertama, 1 untuk klip kedua, dan seterusnya.") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
         )
         FilamentGlbPreview(
             filePath = filePath,
             animatedState = state,
+            animationClipIndex = clipIndex,
+            animationTimeSeconds = localTimeSeconds,
+            playGlbAnimation = true,
             modifier = Modifier.fillMaxWidth().height(260.dp),
         )
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
