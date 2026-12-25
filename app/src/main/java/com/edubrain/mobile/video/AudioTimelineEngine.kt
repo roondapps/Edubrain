@@ -13,6 +13,8 @@ data class AudioTimelineClip(
     val sourceEndMillis: Long,
     val volume: Float,
     val muted: Boolean,
+    val fadeInMillis: Long,
+    val fadeOutMillis: Long,
 ) {
     val durationMillis: Long get() = timelineEndMillis - timelineStartMillis
 }
