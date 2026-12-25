@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Filament
 import com.google.android.filament.utils.ModelViewer
+import com.edubrain.mobile.video.AnimatedTargetState
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -25,11 +29,18 @@ import java.util.concurrent.Executors
 @Composable
 fun FilamentGlbPreview(
     filePath: String,
+    animatedState: AnimatedTargetState? = null,
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
-        factory = { context -> FilamentGlbSurfaceView(context).apply { setModelPath(filePath) } },
-        update = { view -> view.setModelPath(filePath) },
+        factory = { context -> FilamentGlbSurfaceView(context).apply {
+            setModelPath(filePath)
+            setAnimatedState(animatedState)
+        } },
+        update = { view ->
+            view.setModelPath(filePath)
+            view.setAnimatedState(animatedState)
+        },
         modifier = modifier,
     )
 }
@@ -39,20 +50,30 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
     private var modelViewer: ModelViewer? = null
     private var modelPath: String? = null
     private var loadedPath: String? = null
+    private var animatedState: AnimatedTargetState? = null
+    private var baseRootTransform: FloatArray? = null
     private var loadRequest = 0
     private var loader: ExecutorService? = null
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            modelViewer?.render(frameTimeNanos)
+            modelViewer?.let { viewer ->
+                applyAnimatedTransform(viewer, animatedState)
+                viewer.render(frameTimeNanos)
+            }
             if (isAttachedToWindow) Choreographer.getInstance().postFrameCallback(this)
         }
+    }
+
+    fun setAnimatedState(state: AnimatedTargetState?) {
+        animatedState = state
     }
 
     fun setModelPath(path: String) {
         if (modelPath == path) return
         modelPath = path
         loadedPath = null
+        baseRootTransform = null
         loadRequest++
         loadModelIfReady()
     }
@@ -86,6 +107,7 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
         // when this SurfaceView detaches. Its API does not expose a destroy() method.
         modelViewer = null
         loadedPath = null
+        baseRootTransform = null
         super.onDetachedFromWindow()
     }
 
@@ -118,6 +140,15 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
                     runCatching {
                         viewer.loadModelGlb(buffer)
                         viewer.transformToUnitCube()
+                        viewer.asset?.let { asset ->
+                            val transforms = viewer.engine.transformManager
+                            if (transforms.hasComponent(asset.root)) {
+                                baseRootTransform = transforms.getTransform(
+                                    transforms.getInstance(asset.root),
+                                    FloatArray(16),
+                                )
+                            }
+                        }
                     }.onFailure {
                         loadedPath = null
                     }
@@ -128,6 +159,79 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
                 }
             }
         }
+    }
+
+    private fun applyAnimatedTransform(viewer: ModelViewer, state: AnimatedTargetState?) {
+        val asset = viewer.asset ?: return
+        val transforms = viewer.engine.transformManager
+        if (!transforms.hasComponent(asset.root)) return
+        val instance = transforms.getInstance(asset.root)
+        val base = baseRootTransform ?: return
+        val animation = state ?: return
+        val radiansX = animation.rotationX * PI / 180.0
+        val radiansY = animation.rotationY * PI / 180.0
+        val radiansZ = animation.rotationZ * PI / 180.0
+        val sx = animation.scaleX.toFloat().coerceIn(0.01f, 100f)
+        val sy = animation.scaleY.toFloat().coerceIn(0.01f, 100f)
+        val sz = animation.scaleZ.toFloat().coerceIn(0.01f, 100f)
+        val cx = cos(radiansX).toFloat()
+        val sxr = sin(radiansX).toFloat()
+        val cy = cos(radiansY).toFloat()
+        val syr = sin(radiansY).toFloat()
+        val cz = cos(radiansZ).toFloat()
+        val szr = sin(radiansZ).toFloat()
+
+        // Column-major matrix: T * Rz * Ry * Rx * S.
+        val scale = floatArrayOf(
+            sx, 0f, 0f, 0f,
+            0f, sy, 0f, 0f,
+            0f, 0f, sz, 0f,
+            0f, 0f, 0f, 1f,
+        )
+        val rx = floatArrayOf(
+            1f, 0f, 0f, 0f,
+            0f, cx, sxr, 0f,
+            0f, -sxr, cx, 0f,
+            0f, 0f, 0f, 1f,
+        )
+        val ry = floatArrayOf(
+            cy, 0f, -syr, 0f,
+            0f, 1f, 0f, 0f,
+            syr, 0f, cy, 0f,
+            0f, 0f, 0f, 1f,
+        )
+        val rz = floatArrayOf(
+            cz, szr, 0f, 0f,
+            -szr, cz, 0f, 0f,
+            0f, 0f, 1f, 0f,
+            0f, 0f, 0f, 1f,
+        )
+        val translation = floatArrayOf(
+            1f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f,
+            0f, 0f, 1f, 0f,
+            animation.positionX.toFloat(), animation.positionY.toFloat(),
+            animation.positionZ.toFloat(), 1f,
+        )
+        val animated = multiply4x4(
+            multiply4x4(multiply4x4(multiply4x4(translation, rz), ry), rx),
+            scale,
+        )
+        transforms.setTransform(instance, multiply4x4(base, animated))
+    }
+
+    private fun multiply4x4(left: FloatArray, right: FloatArray): FloatArray {
+        val result = FloatArray(16)
+        for (column in 0..3) {
+            for (row in 0..3) {
+                var value = 0f
+                for (index in 0..3) {
+                    value += left[index * 4 + row] * right[column * 4 + index]
+                }
+                result[column * 4 + row] = value
+            }
+        }
+        return result
     }
 
     private companion object {
