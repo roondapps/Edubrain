@@ -4,11 +4,16 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,7 +25,6 @@ import kotlin.math.max
 
 private class AudioTimelinePlaybackController {
     private data class ActivePlayer(
-        val clipId: String,
         val player: MediaPlayer,
         var startTask: Runnable? = null,
         var stopTask: Runnable? = null,
@@ -29,37 +33,73 @@ private class AudioTimelinePlaybackController {
 
     private val handler = Handler(Looper.getMainLooper())
     private val active = mutableListOf<ActivePlayer>()
+    private var clips: List<AudioTimelineClip> = emptyList()
+    private var assetsById: Map<String, AssetEntity> = emptyMap()
+    private var durationMillis = 0L
     private var startedAtElapsedRealtime = 0L
-    private var onStateChanged: ((Boolean, String?) -> Unit)? = null
+    private var pausedPositionMillis = 0L
+    private var playing = false
+    private var onStateChanged: ((Boolean, String?, Long) -> Unit)? = null
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!playing) return
+            val position = currentPosition()
+            onStateChanged?.invoke(true, null, position)
+            if (position >= durationMillis) {
+                stop()
+            } else {
+                handler.postDelayed(this, 250L)
+            }
+        }
+    }
 
     fun play(
-        clips: List<AudioTimelineClip>,
+        nextClips: List<AudioTimelineClip>,
         assets: List<AssetEntity>,
-        onState: (Boolean, String?) -> Unit,
+        onState: (Boolean, String?, Long) -> Unit,
     ) {
-        stop()
-        if (clips.isEmpty()) {
-            onState(false, "Tidak ada klip audio yang dapat diputar.")
+        clips = nextClips
+        assetsById = assets.associateBy { it.id }
+        durationMillis = clips.maxOfOrNull { it.timelineEndMillis } ?: 0L
+        onStateChanged = onState
+        playFrom(0L)
+    }
+
+    private fun playFrom(requestedPosition: Long) {
+        releasePlayers()
+        handler.removeCallbacks(ticker)
+        if (clips.isEmpty() || durationMillis <= 0L) {
+            playing = false
+            onStateChanged?.invoke(false, "Tidak ada klip audio yang dapat diputar.", 0L)
             return
         }
-        startedAtElapsedRealtime = SystemClock.elapsedRealtime()
-        onStateChanged = onState
-        val assetsById = assets.associateBy { it.id }
+        val position = requestedPosition.coerceIn(0L, durationMillis)
+        if (position >= durationMillis) {
+            pausedPositionMillis = 0L
+            playing = false
+            onStateChanged?.invoke(false, null, 0L)
+            return
+        }
+        pausedPositionMillis = position
+        startedAtElapsedRealtime = SystemClock.elapsedRealtime() - position
+        playing = true
+        onStateChanged?.invoke(true, null, position)
 
-        clips.filterNot { it.muted && it.volume == 0f }.forEach { clip ->
+        clips.filter { !it.muted && it.volume > 0f && it.timelineEndMillis > position }.forEach { clip ->
             val asset = assetsById[clip.assetId]
             if (asset == null || asset.filePath.isBlank()) {
-                onState(false, "File audio " + clip.label + " tidak ditemukan.")
+                onStateChanged?.invoke(true, "File audio ${clip.label} tidak ditemukan.", position)
                 return@forEach
             }
             try {
                 val player = MediaPlayer()
-                val entry = ActivePlayer(clip.id, player)
+                val entry = ActivePlayer(player)
                 active += entry
                 player.setDataSource(asset.filePath)
                 player.setOnPreparedListener { prepared ->
-                    if (entry.released || entry !in active) return@setOnPreparedListener
-                    val elapsed = SystemClock.elapsedRealtime() - startedAtElapsedRealtime
+                    if (entry.released || entry !in active || !playing) return@setOnPreparedListener
+                    val elapsed = currentPosition()
                     val untilEnd = clip.timelineEndMillis - elapsed
                     if (untilEnd <= 0L) {
                         release(entry)
@@ -69,32 +109,29 @@ private class AudioTimelinePlaybackController {
                     val elapsedInClip = max(0L, elapsed - clip.timelineStartMillis)
                     val sourcePosition = clip.sourceStartMillis + elapsedInClip
                     prepared.seekTo(sourcePosition.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                    val gain = if (clip.muted) 0f else clip.volume.coerceIn(0f, 1f)
+                    val gain = clip.volume.coerceIn(0f, 1f)
                     prepared.setVolume(gain, gain)
                     val delayToStart = max(0L, clip.timelineStartMillis - elapsed)
                     val start = Runnable {
-                        if (!entry.released && entry in active) {
+                        if (!entry.released && entry in active && playing) {
                             runCatching { prepared.start() }
-                                .onSuccess {
-                                    onStateChanged?.invoke(true, null)
-                                }
                                 .onFailure {
                                     release(entry)
-                                    onStateChanged?.invoke(false, it.message ?: "Audio gagal dimulai.")
+                                    onStateChanged?.invoke(playing, it.message ?: "Audio gagal dimulai.", currentPosition())
                                     finishIfIdle()
                                 }
                         }
                     }
                     entry.startTask = start
                     handler.postDelayed(start, delayToStart)
-                    val stop = Runnable {
+                    val stopTask = Runnable {
                         if (!entry.released) {
                             release(entry)
                             finishIfIdle()
                         }
                     }
-                    entry.stopTask = stop
-                    handler.postDelayed(stop, delayToStart + untilEnd)
+                    entry.stopTask = stopTask
+                    handler.postDelayed(stopTask, delayToStart + untilEnd)
                 }
                 player.setOnCompletionListener {
                     release(entry)
@@ -102,17 +139,41 @@ private class AudioTimelinePlaybackController {
                 }
                 player.setOnErrorListener { _, what, extra ->
                     release(entry)
-                    onStateChanged?.invoke(false, "Klip " + clip.label + " gagal diputar (" + what + "/" + extra + ").")
+                    onStateChanged?.invoke(playing, "Klip ${clip.label} gagal diputar (${what}/${extra}).", currentPosition())
                     finishIfIdle()
                     true
                 }
                 player.prepareAsync()
             } catch (error: Exception) {
-                onState(false, "Klip " + clip.label + ": " + (error.message ?: "file tidak dapat dibuka."))
+                onStateChanged?.invoke(true, "Klip ${clip.label}: ${error.message ?: "file tidak dapat dibuka."}", currentPosition())
             }
         }
-        if (active.isEmpty()) onState(false, "Tidak ada file audio yang berhasil disiapkan.")
+        handler.postDelayed(ticker, 250L)
     }
+
+    fun pause() {
+        if (!playing) return
+        pausedPositionMillis = currentPosition()
+        playing = false
+        handler.removeCallbacks(ticker)
+        releasePlayers()
+        onStateChanged?.invoke(false, null, pausedPositionMillis)
+    }
+
+    fun resume() {
+        if (playing || clips.isEmpty()) return
+        playFrom(pausedPositionMillis)
+    }
+
+    fun seekTo(positionMillis: Long) {
+        val wasPlaying = playing
+        pausedPositionMillis = positionMillis.coerceIn(0L, durationMillis)
+        if (wasPlaying) playFrom(pausedPositionMillis)
+        else onStateChanged?.invoke(false, null, pausedPositionMillis)
+    }
+
+    private fun currentPosition(): Long =
+        (SystemClock.elapsedRealtime() - startedAtElapsedRealtime).coerceIn(0L, durationMillis)
 
     private fun release(entry: ActivePlayer) {
         if (entry.released) return
@@ -125,20 +186,26 @@ private class AudioTimelinePlaybackController {
         active.remove(entry)
     }
 
+    private fun releasePlayers() {
+        active.toList().forEach(::release)
+    }
+
     private fun finishIfIdle() {
-        if (active.isEmpty()) {
-            onStateChanged?.invoke(false, null)
-            onStateChanged = null
-        }
+        if (active.isEmpty() && playing && currentPosition() >= durationMillis) stop()
     }
 
     fun stop() {
-        active.toList().forEach(::release)
-        onStateChanged?.invoke(false, null)
-        onStateChanged = null
+        playing = false
+        handler.removeCallbacks(ticker)
+        releasePlayers()
+        pausedPositionMillis = 0L
+        onStateChanged?.invoke(false, null, 0L)
     }
 
-    fun release() = stop()
+    fun release() {
+        stop()
+        onStateChanged = null
+    }
 }
 
 @Composable
@@ -150,30 +217,52 @@ fun AudioTimelinePlaybackButton(
     val context = LocalContext.current
     val controller = remember(context) { AudioTimelinePlaybackController() }
     var isPlaying by remember { mutableStateOf(false) }
+    var positionMillis by remember { mutableFloatStateOf(0f) }
+    var scrubPositionMillis by remember { mutableFloatStateOf(0f) }
+    var isScrubbing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val durationMillis = clips.maxOfOrNull { it.timelineEndMillis }?.coerceAtLeast(1L) ?: 1L
 
     DisposableEffect(controller) {
         onDispose { controller.release() }
     }
 
-    Button(
-        onClick = {
-            if (isPlaying) {
-                controller.stop()
-                isPlaying = false
-                message = "Pemutaran audio dihentikan."
-            } else {
-                message = "Menyiapkan semua track audio..."
-                controller.play(clips, assets) { playing, error ->
+    Row(horizontalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.dp(8))) {
+        Button(
+            onClick = {
+                if (isPlaying) controller.pause()
+                else if (positionMillis > 0f) controller.resume()
+                else controller.play(clips, assets) { playing, error, position ->
                     isPlaying = playing
-                    message = error ?: if (playing) "Audio timeline sedang diputar." else "Pemutaran audio selesai."
+                    positionMillis = position.toFloat()
+                    if (!isScrubbing) scrubPositionMillis = position.toFloat()
+                    message = error ?: if (playing) "Audio timeline sedang diputar." else "Audio dijeda atau selesai."
                 }
-            }
-        },
-        enabled = clips.isNotEmpty(),
-        modifier = modifier,
-    ) {
-        Text(if (isPlaying) "Hentikan audio timeline" else "Putar semua track audio")
+            },
+            enabled = clips.isNotEmpty(),
+            modifier = modifier.weight(1f),
+        ) {
+            Text(if (isPlaying) "Jeda audio" else if (positionMillis > 0f) "Lanjutkan audio" else "Putar semua track")
+        }
+        OutlinedButton(
+            onClick = { controller.stop() },
+            enabled = isPlaying || positionMillis > 0f,
+        ) { Text("Stop") }
     }
+    Slider(
+        value = (if (isScrubbing) scrubPositionMillis else positionMillis).coerceIn(0f, durationMillis.toFloat()),
+        onValueChange = {
+            isScrubbing = true
+            scrubPositionMillis = it
+        },
+        onValueChangeFinished = {
+            controller.seekTo(scrubPositionMillis.toLong())
+            positionMillis = scrubPositionMillis
+            isScrubbing = false
+        },
+        valueRange = 0f..durationMillis.toFloat(),
+        enabled = clips.isNotEmpty(),
+    )
+    Text("Posisi ${(positionMillis / 1_000f).toInt()} dtk / ${(durationMillis / 1_000L)} dtk")
     message?.let { Text(it) }
 }
