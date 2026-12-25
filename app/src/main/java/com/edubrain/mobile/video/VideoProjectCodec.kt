@@ -42,6 +42,25 @@ object VideoProjectCodec {
                     put("durationSeconds", scene.durationSeconds)
                     put("requiredAssets", JSONArray(scene.requiredAssets.toList()))
                     put("assetIds", JSONArray(scene.assetIds.toList()))
+                    put("animationTracks", JSONArray().apply {
+                        scene.animationTracks.forEach { track ->
+                            put(JSONObject().apply {
+                                put("id", track.id)
+                                put("targetId", track.targetId)
+                                put("targetName", track.targetName)
+                                put("property", track.property.name)
+                                put("keyframes", JSONArray().apply {
+                                    track.keyframes.forEach { keyframe ->
+                                        put(JSONObject().apply {
+                                            put("timeMillis", keyframe.timeMillis)
+                                            put("value", keyframe.value)
+                                            put("interpolation", keyframe.interpolation.name)
+                                        })
+                                    }
+                                })
+                            })
+                        }
+                    })
                 })
             }
         })
@@ -64,6 +83,28 @@ object VideoProjectCodec {
                 assetIds = scene.optJSONArray("assetIds")?.let { values ->
                     (0 until values.length()).map { values.getString(it) }.toSet()
                 } ?: emptySet(),
+                animationTracks = scene.optJSONArray("animationTracks")?.let { tracks ->
+                    (0 until tracks.length()).map { trackIndex ->
+                        val track = tracks.getJSONObject(trackIndex)
+                        val keyframes = track.optJSONArray("keyframes") ?: JSONArray()
+                        SceneAnimationTrack(
+                            id = track.getString("id"),
+                            targetId = track.getString("targetId"),
+                            targetName = track.optString("targetName", ""),
+                            property = AnimationProperty.valueOf(track.getString("property")),
+                            keyframes = (0 until keyframes.length()).map { keyframeIndex ->
+                                val keyframe = keyframes.getJSONObject(keyframeIndex)
+                                AnimationKeyframe(
+                                    timeMillis = keyframe.getLong("timeMillis"),
+                                    value = keyframe.getDouble("value"),
+                                    interpolation = KeyframeInterpolation.valueOf(
+                                        keyframe.optString("interpolation", "LINEAR"),
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                } ?: emptyList(),
             )
         }
         return VideoProjectDraft(
