@@ -17,7 +17,7 @@ class AudioTimelineEngineTest {
             scene.copy(
                 durationSeconds = 5,
                 audioClips = if (index == 0) listOf(
-                    AudioClipDraft("clip-1", "audio-1", 1_000L, 500L, 3_500L, 0.7f),
+                    AudioClipDraft("clip-1", "audio-1", 1_000L, 500L, 3_500L, 0.7f, fadeInMillis = 500L, fadeOutMillis = 500L),
                 ) else listOf(
                     AudioClipDraft("clip-2", "audio-1", 0L, 0L, 2_000L),
                 ),
@@ -36,6 +36,8 @@ class AudioTimelineEngineTest {
         assertEquals(5_000L, plan.clips[1].timelineStartMillis)
         assertEquals(7_000L, plan.clips[1].timelineEndMillis)
         assertEquals(0.7f, plan.clips[0].volume)
+        assertEquals(500L, plan.clips[0].fadeInMillis)
+        assertEquals(500L, plan.clips[0].fadeOutMillis)
     }
 
     @Test
@@ -78,6 +80,33 @@ class AudioTimelineEngineTest {
         assertFalse(plan.isValid)
         assertTrue(plan.issues.any { it.code == "INVALID_AUDIO_ASSET_TYPE" })
         assertTrue(plan.issues.any { it.code == "INVALID_AUDIO_VOLUME" })
+    }
+
+    @Test
+    fun rejectsFadeDurationsLongerThanAudioClip() {
+        val project = VideoPromptPlanner(idFactory = { "audio-fade-invalid" })
+            .createDraft("Adegan.", requestedDurationSeconds = 5)
+        val draft = project.copy(
+            scenes = listOf(project.scenes.first().copy(
+                durationSeconds = 5,
+                audioClips = listOf(
+                    AudioClipDraft(
+                        id = "fade-overflow",
+                        assetId = "audio",
+                        sourceEndMillis = 2_000L,
+                        fadeInMillis = 1_500L,
+                        fadeOutMillis = 1_000L,
+                    ),
+                ),
+            )),
+        )
+        val assets = listOf(asset("audio", "AUDIO"))
+        val scenePlan = SceneTimelineEngine().compile(draft, assets)
+
+        val plan = engine.compile(draft, assets, scenePlan)
+
+        assertFalse(plan.isValid)
+        assertTrue(plan.issues.any { it.code == "INVALID_AUDIO_FADE" })
     }
 
     private fun asset(id: String, type: String) = AssetEntity(

@@ -29,6 +29,8 @@ class VideoProjectCodecTest {
                             sourceEndMillis = 4_000L,
                             volume = 0.65f,
                             muted = false,
+                            fadeInMillis = 750L,
+                            fadeOutMillis = 1_250L,
                         ),
                     ),
                     animationTracks = listOf(

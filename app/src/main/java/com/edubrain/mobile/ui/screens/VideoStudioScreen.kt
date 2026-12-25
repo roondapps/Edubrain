@@ -542,6 +542,36 @@ fun VideoStudioScreen() {
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                                OutlinedTextField(
+                                    value = (clip.fadeInMillis / 1_000L).toString(),
+                                    onValueChange = { value ->
+                                        value.toLongOrNull()?.takeIf { it >= 0L }?.let { seconds ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(fadeInMillis = seconds * 1_000L) else it
+                                                })
+                                            }
+                                        }
+                                    },
+                                    label = { Text("Fade-in (detik)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = (clip.fadeOutMillis / 1_000L).toString(),
+                                    onValueChange = { value ->
+                                        value.toLongOrNull()?.takeIf { it >= 0L }?.let { seconds ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(fadeOutMillis = seconds * 1_000L) else it
+                                                })
+                                            }
+                                        }
+                                    },
+                                    label = { Text("Fade-out (detik)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 Text("Volume ${(clip.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                                 androidx.compose.material3.Slider(
                                     value = clip.volume.coerceIn(0f, 1f),
