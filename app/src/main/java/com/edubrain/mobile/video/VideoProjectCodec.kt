@@ -109,6 +109,8 @@ object VideoProjectCodec {
                             sourceEndMillis = clip.getLong("sourceEndMillis"),
                             volume = clip.optDouble("volume", 1.0).toFloat(),
                             muted = clip.optBoolean("muted", false),
+                            fadeInMillis = clip.optLong("fadeInMillis", 0L),
+                            fadeOutMillis = clip.optLong("fadeOutMillis", 0L),
                         )
                     }
                 } ?: emptyList(),
