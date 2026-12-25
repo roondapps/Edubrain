@@ -30,16 +30,21 @@ import java.util.concurrent.Executors
 fun FilamentGlbPreview(
     filePath: String,
     animatedState: AnimatedTargetState? = null,
+    animationClipIndex: Int = 0,
+    animationTimeSeconds: Float = 0f,
+    playGlbAnimation: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
         factory = { context -> FilamentGlbSurfaceView(context).apply {
             setModelPath(filePath)
             setAnimatedState(animatedState)
+            setGlbAnimation(animationClipIndex, animationTimeSeconds, playGlbAnimation)
         } },
         update = { view ->
             view.setModelPath(filePath)
             view.setAnimatedState(animatedState)
+            view.setGlbAnimation(animationClipIndex, animationTimeSeconds, playGlbAnimation)
         },
         modifier = modifier,
     )
@@ -51,6 +56,9 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
     private var modelPath: String? = null
     private var loadedPath: String? = null
     private var animatedState: AnimatedTargetState? = null
+    private var animationClipIndex: Int = 0
+    private var animationTimeSeconds: Float = 0f
+    private var playGlbAnimation: Boolean = false
     private var baseRootTransform: FloatArray? = null
     private var loadRequest = 0
     private var loader: ExecutorService? = null
@@ -58,6 +66,7 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             modelViewer?.let { viewer ->
+                applyGlbAnimation(viewer)
                 applyAnimatedTransform(viewer, animatedState)
                 viewer.render(frameTimeNanos)
             }
@@ -67,6 +76,12 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
 
     fun setAnimatedState(state: AnimatedTargetState?) {
         animatedState = state
+    }
+
+    fun setGlbAnimation(index: Int, timeSeconds: Float, enabled: Boolean) {
+        animationClipIndex = index.coerceAtLeast(0)
+        animationTimeSeconds = timeSeconds.coerceAtLeast(0f)
+        playGlbAnimation = enabled
     }
 
     fun setModelPath(path: String) {
@@ -92,6 +107,8 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
             Thread(task, "edubrain-glb-loader").apply { isDaemon = true }
         }
         modelViewer = ModelViewer(this).also { viewer ->
+            // ModelViewer 1.56 does not autoplay animations; this view applies
+            // the selected clip explicitly from the scene timeline in doFrame().
             setOnTouchListener(viewer)
         }
         Choreographer.getInstance().postFrameCallback(frameCallback)
@@ -159,6 +176,17 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
                 }
             }
         }
+    }
+
+    private fun applyGlbAnimation(viewer: ModelViewer) {
+        if (!playGlbAnimation) return
+        val animator = viewer.animator ?: return
+        if (animationClipIndex !in 0 until animator.animationCount) return
+        val clipDuration = animator.getAnimationDuration(animationClipIndex)
+        if (clipDuration <= 0f) return
+        val clipTime = animationTimeSeconds % clipDuration
+        animator.applyAnimation(animationClipIndex, clipTime)
+        animator.updateBoneMatrices()
     }
 
     private fun applyAnimatedTransform(viewer: ModelViewer, state: AnimatedTargetState?) {
