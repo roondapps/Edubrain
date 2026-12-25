@@ -82,6 +82,33 @@ class AudioTimelineEngineTest {
         assertTrue(plan.issues.any { it.code == "INVALID_AUDIO_VOLUME" })
     }
 
+    @Test
+    fun rejectsFadeDurationsLongerThanAudioClip() {
+        val project = VideoPromptPlanner(idFactory = { "audio-fade-invalid" })
+            .createDraft("Adegan.", requestedDurationSeconds = 5)
+        val draft = project.copy(
+            scenes = listOf(project.scenes.first().copy(
+                durationSeconds = 5,
+                audioClips = listOf(
+                    AudioClipDraft(
+                        id = "fade-overflow",
+                        assetId = "audio",
+                        sourceEndMillis = 2_000L,
+                        fadeInMillis = 1_500L,
+                        fadeOutMillis = 1_000L,
+                    ),
+                ),
+            )),
+        )
+        val assets = listOf(asset("audio", "AUDIO"))
+        val scenePlan = SceneTimelineEngine().compile(draft, assets)
+
+        val plan = engine.compile(draft, assets, scenePlan)
+
+        assertFalse(plan.isValid)
+        assertTrue(plan.issues.any { it.code == "INVALID_AUDIO_FADE" })
+    }
+
     private fun asset(id: String, type: String) = AssetEntity(
         id = id,
         name = id,
