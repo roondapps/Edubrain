@@ -47,7 +47,10 @@ class SceneTimelineEngineTest {
         val draft = VideoPromptPlanner(idFactory = { "project-2" })
             .createDraft("Adegan tunggal.", requestedDurationSeconds = 4)
         val project = draft.copy(
-            scenes = draft.scenes.map { it.copy(assetIds = setOf("deleted-asset")) },
+            scenes = listOf(draft.scenes.first().copy(
+                durationSeconds = 4,
+                assetIds = setOf("deleted-asset"),
+            )),
         )
 
         val plan = engine.compile(project, emptyList())
