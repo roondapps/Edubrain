@@ -52,6 +52,8 @@ object VideoProjectCodec {
                                 put("sourceEndMillis", clip.sourceEndMillis)
                                 put("volume", clip.volume.toDouble())
                                 put("muted", clip.muted)
+                                put("fadeInMillis", clip.fadeInMillis)
+                                put("fadeOutMillis", clip.fadeOutMillis)
                             })
                         }
                     })
