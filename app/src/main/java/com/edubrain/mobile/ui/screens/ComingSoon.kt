@@ -26,13 +26,6 @@ fun StatusPage(title: String, status: String, detail: String) {
 }
 
 @Composable
-fun AssetsScreen() = StatusPage(
-    "Assets",
-    "Belum diimplementasikan",
-    "Penyimpanan aset (karakter, gambar, audio, video) belum diimplementasikan.",
-)
-
-@Composable
 fun ChannelScreen() = StatusPage(
     "Channel",
     "Belum diimplementasikan",
