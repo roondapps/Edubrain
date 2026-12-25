@@ -14,8 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DispatcherTaskEntity::class,
         DispatcherMemoryEntity::class,
         VideoProjectEntity::class,
+        AssetEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dispatcherDao(): DispatcherDao
     abstract fun dispatcherMemoryDao(): DispatcherMemoryDao
     abstract fun videoProjectDao(): VideoProjectDao
+    abstract fun assetDao(): AssetDao
 
     companion object {
         @Volatile
@@ -39,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(MIGRATION_1_2)
                     .addMigrations(MIGRATION_2_3)
                     .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }
@@ -60,6 +63,28 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_conversation_messages_conversationId_createdAt` " +
                         "ON `conversation_messages` (`conversationId`, `createdAt`)",
+                )
+            }
+        }
+
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `assets` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `filePath` TEXT NOT NULL,
+                        `characterId` TEXT,
+                        `tags` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
                 )
             }
         }
