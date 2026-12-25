@@ -107,8 +107,8 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
             Thread(task, "edubrain-glb-loader").apply { isDaemon = true }
         }
         modelViewer = ModelViewer(this).also { viewer ->
-            // Animation is driven by the scene timeline below, not ModelViewer's wall clock.
-            viewer.autoPlayAnimations = false
+            // ModelViewer 1.56 does not autoplay animations; this view applies
+            // the selected clip explicitly from the scene timeline in doFrame().
             setOnTouchListener(viewer)
         }
         Choreographer.getInstance().postFrameCallback(frameCallback)
