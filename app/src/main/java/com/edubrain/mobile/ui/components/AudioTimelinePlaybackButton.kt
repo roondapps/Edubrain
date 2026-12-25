@@ -26,6 +26,7 @@ import kotlin.math.max
 
 private class AudioTimelinePlaybackController {
     private data class ActivePlayer(
+        val clip: AudioTimelineClip,
         val player: MediaPlayer,
         var startTask: Runnable? = null,
         var stopTask: Runnable? = null,
@@ -46,11 +47,17 @@ private class AudioTimelinePlaybackController {
         override fun run() {
             if (!playing) return
             val position = currentPosition()
+            active.toList().forEach { entry ->
+                if (!entry.released && entry.player.isPlaying) {
+                    val gain = effectiveGain(entry.clip, position)
+                    runCatching { entry.player.setVolume(gain, gain) }
+                }
+            }
             onStateChanged?.invoke(true, null, position)
             if (position >= durationMillis) {
                 stop()
             } else {
-                handler.postDelayed(this, 250L)
+                handler.postDelayed(this, 50L)
             }
         }
     }
@@ -95,7 +102,7 @@ private class AudioTimelinePlaybackController {
             }
             try {
                 val player = MediaPlayer()
-                val entry = ActivePlayer(player)
+                val entry = ActivePlayer(clip, player)
                 active += entry
                 player.setDataSource(asset.filePath)
                 player.setOnPreparedListener { prepared ->
@@ -110,7 +117,7 @@ private class AudioTimelinePlaybackController {
                     val elapsedInClip = max(0L, elapsed - clip.timelineStartMillis)
                     val sourcePosition = clip.sourceStartMillis + elapsedInClip
                     prepared.seekTo(sourcePosition.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                    val gain = clip.volume.coerceIn(0f, 1f)
+                    val gain = effectiveGain(clip, elapsed)
                     prepared.setVolume(gain, gain)
                     val delayToStart = max(0L, clip.timelineStartMillis - elapsed)
                     val start = Runnable {
@@ -149,7 +156,7 @@ private class AudioTimelinePlaybackController {
                 onStateChanged?.invoke(true, "Klip ${clip.label}: ${error.message ?: "file tidak dapat dibuka."}", currentPosition())
             }
         }
-        handler.postDelayed(ticker, 250L)
+        handler.postDelayed(ticker, 50L)
     }
 
     fun pause() {
@@ -171,6 +178,20 @@ private class AudioTimelinePlaybackController {
         pausedPositionMillis = positionMillis.coerceIn(0L, durationMillis)
         if (wasPlaying) playFrom(pausedPositionMillis)
         else onStateChanged?.invoke(false, null, pausedPositionMillis)
+    }
+
+    private fun effectiveGain(clip: AudioTimelineClip, projectPositionMillis: Long): Float {
+        val clipPosition = projectPositionMillis - clip.timelineStartMillis
+        if (clipPosition < 0L || clipPosition >= clip.durationMillis) return 0f
+        var envelope = 1f
+        if (clip.fadeInMillis > 0L) {
+            envelope = minOf(envelope, clipPosition.toFloat() / clip.fadeInMillis.toFloat())
+        }
+        val remaining = clip.durationMillis - clipPosition
+        if (clip.fadeOutMillis > 0L) {
+            envelope = minOf(envelope, remaining.toFloat() / clip.fadeOutMillis.toFloat())
+        }
+        return (clip.volume.coerceIn(0f, 1f) * envelope.coerceIn(0f, 1f))
     }
 
     private fun currentPosition(): Long =
