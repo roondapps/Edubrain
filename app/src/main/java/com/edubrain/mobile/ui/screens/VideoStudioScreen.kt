@@ -319,7 +319,7 @@ fun VideoStudioScreen() {
                         Text("Narasi: ${scene.narration}")
                         Text("Visual: ${scene.visualDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Kamera: ${scene.cameraDirection}", style = MaterialTheme.typography.bodySmall)
-                        Text("Durasi: \${scene.durationSeconds} detik", style = MaterialTheme.typography.labelMedium)
+                        Text("Durasi: ${scene.durationSeconds} detik", style = MaterialTheme.typography.labelMedium)
                         var keyframeTimeSeconds by remember(scene.index) { mutableStateOf("0") }
                         var keyframeValue by remember(scene.index) { mutableStateOf("0") }
                         var animationProperty by remember(scene.index) { mutableStateOf(AnimationProperty.POSITION_X) }
@@ -350,7 +350,7 @@ fun VideoStudioScreen() {
                             value = keyframeValue,
                             onValueChange = { keyframeValue = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Nilai \${animationProperty.name}") },
+                            label = { Text("Nilai ${animationProperty.name}") },
                             singleLine = true,
                         )
                         Button(
@@ -363,7 +363,7 @@ fun VideoStudioScreen() {
                                     error = "Waktu keyframe harus berada dalam durasi adegan."
                                 } else {
                                     updateScene(scene.index) { current ->
-                                        val targetId = "scene-\${scene.index}-camera"
+                                        val targetId = "scene-${scene.index}-camera"
                                         val existing = current.animationTracks.firstOrNull {
                                             it.targetId == targetId && it.property == animationProperty
                                         }
@@ -374,7 +374,7 @@ fun VideoStudioScreen() {
                                         val updatedTrack = SceneAnimationTrack(
                                             id = existing?.id ?: UUID.randomUUID().toString(),
                                             targetId = targetId,
-                                            targetName = "Kamera adegan \${scene.index}",
+                                            targetName = "Kamera adegan ${scene.index}",
                                             property = animationProperty,
                                             keyframes = updatedFrames,
                                         )
@@ -391,10 +391,10 @@ fun VideoStudioScreen() {
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Tambah / perbarui keyframe") }
                         val sceneTracks = scene.animationTracks
-                        Text("Track tersimpan: \${sceneTracks.size} · Keyframe: \${sceneTracks.sumOf { it.keyframes.size }}")
+                        Text("Track tersimpan: ${sceneTracks.size} · Keyframe: ${sceneTracks.sumOf { it.keyframes.size }}")
                         sceneTracks.forEach { track ->
                             Text(
-                                "\${track.property.name}: \${track.keyframes.joinToString { "\${it.timeMillis / 1_000.0}s=\${it.value}" }}",
+                                "${track.property.name}: ${track.keyframes.joinToString { "${it.timeMillis / 1_000.0}s=${it.value}" }}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -406,7 +406,7 @@ fun VideoStudioScreen() {
                         ).filter { it.sceneIndex == scene.index }
                         if (previewValues.isNotEmpty()) {
                             Text(
-                                "Sampel evaluasi: \${previewValues.joinToString { "\${it.property.name}=\${"%.3f".format(it.value)}" }}",
+                                "Sampel evaluasi: ${previewValues.joinToString { "${it.property.name}=${"%.3f".format(it.value)}" }}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
