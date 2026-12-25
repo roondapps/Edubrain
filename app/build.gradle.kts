@@ -66,6 +66,11 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // Filament real-time 3D renderer and glTF/GLB model viewer.
+    implementation("com.google.android.filament:filament-android:1.82.0")
+    implementation("com.google.android.filament:gltfio-android:1.82.0")
+    implementation("com.google.android.filament:filament-utils-android:1.82.0")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
