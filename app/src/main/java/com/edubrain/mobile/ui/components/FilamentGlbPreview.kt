@@ -82,7 +82,8 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
         loadRequest++
         loader?.shutdownNow()
         loader = null
-        modelViewer?.destroy()
+        // ModelViewer registers its own detach listener and releases its Filament resources
+        // when this SurfaceView detaches. Its API does not expose a destroy() method.
         modelViewer = null
         loadedPath = null
         super.onDetachedFromWindow()
