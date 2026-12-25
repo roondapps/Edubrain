@@ -42,6 +42,19 @@ object VideoProjectCodec {
                     put("durationSeconds", scene.durationSeconds)
                     put("requiredAssets", JSONArray(scene.requiredAssets.toList()))
                     put("assetIds", JSONArray(scene.assetIds.toList()))
+                    put("audioClips", JSONArray().apply {
+                        scene.audioClips.forEach { clip ->
+                            put(JSONObject().apply {
+                                put("id", clip.id)
+                                put("assetId", clip.assetId)
+                                put("timelineStartMillis", clip.timelineStartMillis)
+                                put("sourceStartMillis", clip.sourceStartMillis)
+                                put("sourceEndMillis", clip.sourceEndMillis)
+                                put("volume", clip.volume.toDouble())
+                                put("muted", clip.muted)
+                            })
+                        }
+                    })
                     put("animationTracks", JSONArray().apply {
                         scene.animationTracks.forEach { track ->
                             put(JSONObject().apply {
@@ -83,6 +96,20 @@ object VideoProjectCodec {
                 assetIds = scene.optJSONArray("assetIds")?.let { values ->
                     (0 until values.length()).map { values.getString(it) }.toSet()
                 } ?: emptySet(),
+                audioClips = scene.optJSONArray("audioClips")?.let { clips ->
+                    (0 until clips.length()).map { clipIndex ->
+                        val clip = clips.getJSONObject(clipIndex)
+                        AudioClipDraft(
+                            id = clip.getString("id"),
+                            assetId = clip.getString("assetId"),
+                            timelineStartMillis = clip.optLong("timelineStartMillis", 0L),
+                            sourceStartMillis = clip.optLong("sourceStartMillis", 0L),
+                            sourceEndMillis = clip.getLong("sourceEndMillis"),
+                            volume = clip.optDouble("volume", 1.0).toFloat(),
+                            muted = clip.optBoolean("muted", false),
+                        )
+                    }
+                } ?: emptyList(),
                 animationTracks = scene.optJSONArray("animationTracks")?.let { tracks ->
                     (0 until tracks.length()).map { trackIndex ->
                         val track = tracks.getJSONObject(trackIndex)

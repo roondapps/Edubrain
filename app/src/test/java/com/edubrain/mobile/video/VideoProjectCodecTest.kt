@@ -20,6 +20,17 @@ class VideoProjectCodecTest {
             scenes = original.scenes.mapIndexed { index, scene ->
                 if (index == 0) scene.copy(
                     assetIds = setOf("asset-scene-1"),
+                    audioClips = listOf(
+                        AudioClipDraft(
+                            id = "audio-clip-1",
+                            assetId = "asset-audio-2",
+                            timelineStartMillis = 1_500L,
+                            sourceStartMillis = 500L,
+                            sourceEndMillis = 4_000L,
+                            volume = 0.65f,
+                            muted = false,
+                        ),
+                    ),
                     animationTracks = listOf(
                         SceneAnimationTrack(
                             id = "camera-x",
@@ -55,6 +66,7 @@ class VideoProjectCodecTest {
         assertEquals(listOf("asset-image-1", "asset-audio-2"), decoded.assetIds)
         assertEquals(setOf("asset-scene-1"), decoded.scenes.first().assetIds)
         assertEquals(enriched.scenes.first().animationTracks, decoded.scenes.first().animationTracks)
+        assertEquals(enriched.scenes.first().audioClips, decoded.scenes.first().audioClips)
     }
 
     @Test
@@ -70,6 +82,7 @@ class VideoProjectCodecTest {
         assertTrue(decoded.assetIds.isEmpty())
         assertTrue(decoded.scenes.all { it.assetIds.isEmpty() })
         assertTrue(decoded.scenes.all { it.animationTracks.isEmpty() })
+        assertTrue(decoded.scenes.all { it.audioClips.isEmpty() })
         assertEquals(original.sourcePrompt, decoded.sourcePrompt)
     }
 
