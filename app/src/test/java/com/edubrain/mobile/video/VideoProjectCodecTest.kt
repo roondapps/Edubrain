@@ -18,7 +18,21 @@ class VideoProjectCodecTest {
             aiTreatment = "Karakter utama memakai jaket biru; lokasi tetap konsisten.",
             assetIds = listOf("asset-image-1", "asset-audio-2"),
             scenes = original.scenes.mapIndexed { index, scene ->
-                if (index == 0) scene.copy(assetIds = setOf("asset-scene-1")) else scene
+                if (index == 0) scene.copy(
+                    assetIds = setOf("asset-scene-1"),
+                    animationTracks = listOf(
+                        SceneAnimationTrack(
+                            id = "camera-x",
+                            targetId = "camera",
+                            targetName = "Kamera",
+                            property = AnimationProperty.POSITION_X,
+                            keyframes = listOf(
+                                AnimationKeyframe(0L, 0.0),
+                                AnimationKeyframe(1_000L, 12.5, KeyframeInterpolation.EASE_IN_OUT),
+                            ),
+                        ),
+                    ),
+                ) else scene
             },
             characters = listOf(
                 CharacterBible(
@@ -40,6 +54,7 @@ class VideoProjectCodecTest {
         assertTrue(decoded.scenes.first().requiredAssets.contains("character"))
         assertEquals(listOf("asset-image-1", "asset-audio-2"), decoded.assetIds)
         assertEquals(setOf("asset-scene-1"), decoded.scenes.first().assetIds)
+        assertEquals(enriched.scenes.first().animationTracks, decoded.scenes.first().animationTracks)
     }
 
     @Test
@@ -54,6 +69,7 @@ class VideoProjectCodecTest {
         assertTrue(decoded.characters.isEmpty())
         assertTrue(decoded.assetIds.isEmpty())
         assertTrue(decoded.scenes.all { it.assetIds.isEmpty() })
+        assertTrue(decoded.scenes.all { it.animationTracks.isEmpty() })
         assertEquals(original.sourcePrompt, decoded.sourcePrompt)
     }
 
