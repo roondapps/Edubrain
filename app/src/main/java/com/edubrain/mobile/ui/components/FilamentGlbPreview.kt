@@ -73,6 +73,7 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
         if (modelPath == path) return
         modelPath = path
         loadedPath = null
+        baseRootTransform = null
         loadRequest++
         loadModelIfReady()
     }
