@@ -50,6 +50,7 @@ data class VideoProjectDraft(
     val aiTreatment: String = "",
     val characters: List<CharacterBible> = emptyList(),
     val renderStatus: VideoRenderStatus = VideoRenderStatus.STORYBOARD_READY,
+    val assetIds: List<String> = emptyList(),
 ) {
     val totalSceneDurationSeconds: Int
         get() = scenes.sumOf { it.durationSeconds }
