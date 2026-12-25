@@ -42,6 +42,7 @@ fun Scene3DAnimationPreview(
     var clipIndexText by remember(filePath) { mutableStateOf("0") }
     var availableClips by remember(filePath) { mutableStateOf(emptyList<GlbAnimationClipInfo>()) }
     val clipIndex = clipIndexText.toIntOrNull()?.coerceAtLeast(0) ?: 0
+    val selectedClip = availableClips.firstOrNull { it.index == clipIndex }
     val duration = durationSeconds.coerceAtLeast(1)
     LaunchedEffect(isPlaying, duration, sceneIndex, plan, targetId) {
         while (isPlaying) {
@@ -75,38 +76,50 @@ fun Scene3DAnimationPreview(
             "Keyframe menggerakkan root model. Jika file GLB memiliki rig dan klip animasi, klip tulang bawaan juga dapat diputar mengikuti waktu pratinjau.",
             style = MaterialTheme.typography.bodySmall,
         )
-        OutlinedTextField(
-            value = clipIndexText,
-            onValueChange = { value -> if (value.isEmpty() || value.all(Char::isDigit)) clipIndexText = value },
-            label = { Text("Indeks animasi GLB (mulai dari 0)") },
-            supportingText = { Text("Gunakan 0 untuk klip pertama, 1 untuk klip kedua, dan seterusnya.") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        FilamentGlbPreview(
-            filePath = filePath,
-            animatedState = state,
-            animationClipIndex = clipIndex,
-            animationTimeSeconds = localTimeSeconds,
-            playGlbAnimation = true,
-            onAnimationClipsChanged = { availableClips = it },
-            modifier = Modifier.fillMaxWidth().height(260.dp),
-        )
         if (availableClips.isEmpty()) {
             Text(
-                "Belum ada klip animasi terdeteksi. Pastikan GLB memiliki animation clip yang valid.",
+                "Belum ada klip animasi terdeteksi. Jika model memang memiliki animasi, periksa apakah file GLB valid.",
                 style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = clipIndexText,
+                onValueChange = { value ->
+                    if (value.isEmpty() || value.all(Char::isDigit)) clipIndexText = value
+                },
+                label = { Text("Indeks animasi GLB manual (mulai dari 0)") },
+                supportingText = { Text("Mode manual hanya digunakan jika daftar klip belum tersedia.") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
         } else {
             Text(
-                "Klip animasi terdeteksi (${availableClips.size}):",
+                "Pilih klip animasi (${availableClips.size} terdeteksi)",
                 style = MaterialTheme.typography.labelMedium,
             )
+            Text(
+                selectedClip?.let { "Terpilih: ${it.name} · %.2f detik".format(it.durationSeconds) }
+                    ?: "Indeks $clipIndex tidak tersedia pada model ini.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             availableClips.forEach { clip ->
-                Text(
-                    "${clip.index}: ${clip.name} · %.2f detik".format(clip.durationSeconds),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (clip.index == clipIndex) {
+                    Button(
+                        onClick = { clipIndexText = clip.index.toString() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("${clip.index}: ${clip.name} · %.2f detik".format(clip.durationSeconds))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            clipIndexText = clip.index.toString()
+                            localTimeSeconds = 0f
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("${clip.index}: ${clip.name} · %.2f detik".format(clip.durationSeconds))
+                    }
+                }
             }
         }
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
