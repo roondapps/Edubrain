@@ -15,6 +15,7 @@ object VideoProjectCodec {
         put("targetDurationSeconds", project.targetDurationSeconds)
         put("renderStatus", project.renderStatus.name)
         put("aiTreatment", project.aiTreatment)
+        put("assetIds", JSONArray(project.assetIds))
         put("characters", JSONArray().apply {
             project.characters.forEach { character ->
                 put(JSONObject().apply {
@@ -91,6 +92,9 @@ object VideoProjectCodec {
                 }
             } ?: emptyList(),
             renderStatus = VideoRenderStatus.valueOf(root.getString("renderStatus")),
+            assetIds = root.optJSONArray("assetIds")?.let { values ->
+                (0 until values.length()).map { values.getString(it) }
+            } ?: emptyList(),
         )
     }
 }

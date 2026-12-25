@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,6 +38,7 @@ import java.util.UUID
 fun VideoStudioScreen() {
     val viewModel: VideoStudioViewModel = viewModel()
     val savedProjects by viewModel.projects.collectAsState()
+    val availableAssets by viewModel.assets.collectAsState()
     val message by viewModel.message.collectAsState()
     val aiTreatment by viewModel.aiTreatment.collectAsState()
     val aiBusy by viewModel.aiBusy.collectAsState()
@@ -108,6 +110,35 @@ fun VideoStudioScreen() {
                     Text("Gaya: ${project.visualStyle.name.replace('_', ' ')}")
                     Text("Durasi target: ${project.targetDurationSeconds} detik")
                     Text("Rasio: ${project.aspectRatio} • ${project.scenes.size} adegan")
+                    Text("Aset proyek", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Pilih aset dari katalog lokal untuk mengikatnya ke proyek ini. Referensi aset ikut tersimpan saat proyek disimpan.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (availableAssets.isEmpty()) {
+                        Text("Belum ada aset. Impor gambar, audio, atau video melalui menu Assets.")
+                    } else {
+                        availableAssets.forEach { asset ->
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = asset.id in project.assetIds,
+                                    onCheckedChange = { checked ->
+                                        val ids = if (checked) project.assetIds + asset.id
+                                        else project.assetIds - asset.id
+                                        draft = project.copy(assetIds = ids.distinct())
+                                    },
+                                )
+                                Column {
+                                    Text(asset.name)
+                                    Text("${asset.type} · ${asset.filePath}", style = MaterialTheme.typography.bodySmall)
+                                    if (!asset.characterId.isNullOrBlank()) {
+                                        Text("Character ID: ${asset.characterId}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text("Aset terpilih: ${project.assetIds.size}", style = MaterialTheme.typography.labelMedium)
                     Text("Character Bible", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Tetapkan identitas visual dan suara karakter. Data ini ikut tersimpan dalam proyek dan menjadi acuan konsistensi adegan.",

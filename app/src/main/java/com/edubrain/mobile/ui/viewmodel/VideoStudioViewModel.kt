@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.edubrain.mobile.ai.LocalModel
 import com.edubrain.mobile.braincore.dispatcher.DispatcherContainer
 import com.edubrain.mobile.database.AppDatabase
+import com.edubrain.mobile.database.AssetEntity
 import com.edubrain.mobile.database.VideoProjectEntity
 import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
@@ -19,7 +20,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
-    private val dao = AppDatabase.get(app).videoProjectDao()
+    private val database = AppDatabase.get(app)
+    private val dao = database.videoProjectDao()
+    val assets: StateFlow<List<AssetEntity>> = database.assetDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val brain = DispatcherContainer.get(app)
     val projects: StateFlow<List<VideoProjectEntity>> = dao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -92,6 +96,13 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                     appendLine("Judul: ${draft.title}")
                     appendLine("Gaya visual: ${draft.visualStyle}")
                     appendLine("Rasio: ${draft.aspectRatio}; durasi: ${draft.targetDurationSeconds} detik.")
+                    val selectedAssets = assets.value.filter { it.id in draft.assetIds }
+                    if (selectedAssets.isNotEmpty()) {
+                        appendLine("ASET PROYEK YANG DIPILIH — gunakan sebagai referensi produksi dan jangan mengganti identitasnya:")
+                        selectedAssets.forEach { asset ->
+                            appendLine("Aset: ${asset.name}; jenis: ${asset.type}; file lokal: ${asset.filePath}; terkait Character ID: ${asset.characterId.orEmpty()}; tag: ${asset.tags}; catatan: ${asset.notes}")
+                        }
+                    }
                     if (draft.characters.isNotEmpty()) {
                         appendLine("CHARACTER BIBLE — identitas berikut wajib konsisten di semua adegan:")
                         draft.characters.forEach { character ->
