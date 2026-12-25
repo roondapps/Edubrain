@@ -83,15 +83,16 @@ class AssetRegistryViewModel(app: Application) : AndroidViewModel(app) {
                         ?.use { cursor ->
                             if (cursor.moveToFirst()) cursor.getString(0) else null
                         }?.takeIf { it.isNotBlank() } ?: "media-${UUID.randomUUID()}"
+                    val extension = displayName.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
                     val type = when {
                         mimeType.startsWith("image/") -> "IMAGE"
                         mimeType.startsWith("audio/") -> "AUDIO"
                         mimeType.startsWith("video/") -> "VIDEO"
+                        extension.equals("glb", ignoreCase = true) || mimeType == "model/gltf-binary" -> "MODEL"
                         else -> "OTHER"
                     }
                     val folder = File(app.filesDir, "assets").apply { if (!exists() && !mkdirs()) error("Tidak dapat membuat folder aset.") }
                     val id = UUID.randomUUID().toString()
-                    val extension = displayName.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
                     val target = File(folder, id + (extension?.let { ".$it" } ?: ""))
                     val temp = File(folder, "$id.tmp")
                     try {
