@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edubrain.mobile.ui.viewmodel.VideoStudioViewModel
 import com.edubrain.mobile.video.CharacterBible
+import com.edubrain.mobile.video.AudioClipDraft
+import com.edubrain.mobile.video.AudioTimelineEngine
 import com.edubrain.mobile.video.AnimationKeyframe
 import com.edubrain.mobile.video.AnimationProperty
 import com.edubrain.mobile.video.KeyframeInterpolation
@@ -116,6 +118,7 @@ fun VideoStudioScreen() {
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         draft?.let { project ->
             val timeline = SceneTimelineEngine().compile(project, availableAssets)
+            val audioTimeline = AudioTimelineEngine().compile(project, availableAssets, timeline)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -457,13 +460,121 @@ fun VideoStudioScreen() {
                                         onCheckedChange = { checked ->
                                             updateScene(scene.index) { current ->
                                                 val ids = if (checked) current.assetIds + asset.id else current.assetIds - asset.id
-                                                current.copy(assetIds = ids)
+                                                val audioClips = when {
+                                                    checked && asset.type.equals("AUDIO", ignoreCase = true) &&
+                                                        current.audioClips.none { it.assetId == asset.id } ->
+                                                        current.audioClips + AudioClipDraft(
+                                                            id = UUID.randomUUID().toString(),
+                                                            assetId = asset.id,
+                                                            sourceEndMillis = current.durationSeconds.coerceAtLeast(1) * 1_000L,
+                                                        )
+                                                    !checked -> current.audioClips.filterNot { it.assetId == asset.id }
+                                                    else -> current.audioClips
+                                                }
+                                                current.copy(assetIds = ids, audioClips = audioClips)
                                             }
                                         },
                                     )
                                     Text("${asset.name} · ${asset.type}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                        }
+                        val sceneAudioClips = scene.audioClips
+                        if (sceneAudioClips.isNotEmpty()) {
+                            Text("Pengaturan audio adegan", style = MaterialTheme.typography.labelLarge)
+                            sceneAudioClips.forEach { clip ->
+                                val audioAsset = availableAssets.firstOrNull { it.id == clip.assetId }
+                                Text(audioAsset?.name ?: "Audio tidak ditemukan", style = MaterialTheme.typography.bodyMedium)
+                                OutlinedTextField(
+                                    value = (clip.timelineStartMillis / 1_000L).toString(),
+                                    onValueChange = { value ->
+                                        value.toLongOrNull()?.takeIf { it >= 0L }?.let { seconds ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(timelineStartMillis = seconds * 1_000L) else it
+                                                })
+                                            }
+                                        }
+                                    },
+                                    label = { Text("Mulai pada detik ke-") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = (clip.sourceStartMillis / 1_000L).toString(),
+                                    onValueChange = { value ->
+                                        value.toLongOrNull()?.takeIf { it >= 0L }?.let { seconds ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(sourceStartMillis = seconds * 1_000L) else it
+                                                })
+                                            }
+                                        }
+                                    },
+                                    label = { Text("Potong sumber mulai detik ke-") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = (clip.sourceEndMillis / 1_000L).toString(),
+                                    onValueChange = { value ->
+                                        value.toLongOrNull()?.takeIf { it > 0L }?.let { seconds ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(sourceEndMillis = seconds * 1_000L) else it
+                                                })
+                                            }
+                                        }
+                                    },
+                                    label = { Text("Potong sumber sampai detik ke-") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text("Volume \${(clip.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                                androidx.compose.material3.Slider(
+                                    value = clip.volume.coerceIn(0f, 1f),
+                                    onValueChange = { volume ->
+                                        updateScene(scene.index) { current ->
+                                            current.copy(audioClips = current.audioClips.map {
+                                                if (it.id == clip.id) it.copy(volume = volume) else it
+                                            })
+                                        }
+                                    },
+                                    valueRange = 0f..1f,
+                                )
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = clip.muted,
+                                        onCheckedChange = { muted ->
+                                            updateScene(scene.index) { current ->
+                                                current.copy(audioClips = current.audioClips.map {
+                                                    if (it.id == clip.id) it.copy(muted = muted) else it
+                                                })
+                                            }
+                                        },
+                                    )
+                                    Text("Bisukan audio")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (audioTimeline.clips.isNotEmpty() || audioTimeline.issues.isNotEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Audio Timeline", style = MaterialTheme.typography.titleMedium)
+                        audioTimeline.clips.forEach { clip ->
+                            Text(
+                                "\${clip.label}: \${formatTimelineTime(clip.timelineStartMillis)} – \${formatTimelineTime(clip.timelineEndMillis)} · volume \${(clip.volume * 100).toInt()}% \${if (clip.muted) "· bisu" else ""}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        audioTimeline.issues.forEach { issue ->
+                            Text("\${issue.code}: \${issue.message}", color = MaterialTheme.colorScheme.error)
+                        }
+                        if (audioTimeline.isValid) {
+                            Text("Penempatan audio valid. Audio belum diputar atau dicampur.", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
