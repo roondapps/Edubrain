@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edubrain.mobile.database.AssetEntity
 import com.edubrain.mobile.ui.viewmodel.AssetRegistryViewModel
+import com.edubrain.mobile.ui.components.FilamentGlbPreview
 
 @Composable
 fun AssetsScreen() {
@@ -38,6 +40,7 @@ fun AssetsScreen() {
     }
 
     var search by remember { mutableStateOf("") }
+    var previewPath by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("CHARACTER") }
@@ -99,9 +102,9 @@ fun AssetsScreen() {
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (formVisible) "Tutup formulir" else "Tambah aset") }
         OutlinedButton(
-            onClick = { importLauncher.launch(arrayOf("image/*", "audio/*", "video/*")) },
+            onClick = { importLauncher.launch(arrayOf("image/*", "audio/*", "video/*", "model/gltf-binary", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Impor gambar, audio, atau video dari ponsel") }
+        ) { Text("Impor gambar, audio, video, atau model 3D .glb") }
 
         if (formVisible) {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -176,7 +179,7 @@ fun AssetsScreen() {
         Text("Aset tersimpan: ${assets.size}", style = MaterialTheme.typography.titleMedium)
         if (visibleAssets.isEmpty()) {
             Text(
-                if (assets.isEmpty()) "Belum ada aset. Tambahkan metadata karakter, lingkungan, gambar, audio, atau video."
+                if (assets.isEmpty()) "Belum ada aset. Tambahkan metadata karakter, lingkungan, gambar, audio, video, atau model 3D."
                 else "Tidak ada aset yang cocok dengan pencarian.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -193,6 +196,21 @@ fun AssetsScreen() {
                     if (!asset.characterId.isNullOrBlank()) Text("Character ID: ${asset.characterId}", style = MaterialTheme.typography.bodySmall)
                     if (asset.tags.isNotBlank()) Text("Tag: ${asset.tags}", style = MaterialTheme.typography.bodySmall)
                     if (asset.notes.isNotBlank()) Text(asset.notes, style = MaterialTheme.typography.bodyMedium)
+                    if (asset.type == "MODEL" && asset.filePath.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                previewPath = if (previewPath == asset.filePath) null else asset.filePath
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (previewPath == asset.filePath) "Tutup pratinjau 3D" else "Pratinjau model 3D") }
+                        if (previewPath == asset.filePath) {
+                            Text("Renderer 3D Filament · file lokal .glb", style = MaterialTheme.typography.bodySmall)
+                            FilamentGlbPreview(
+                                filePath = asset.filePath,
+                                modifier = Modifier.fillMaxWidth().height(280.dp),
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { editAsset(asset) }) { Text("Edit") }
                         OutlinedButton(onClick = { viewModel.deleteAsset(asset.id) }) { Text("Hapus") }
