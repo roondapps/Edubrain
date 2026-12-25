@@ -17,6 +17,9 @@ class VideoProjectCodecTest {
         val enriched = original.copy(
             aiTreatment = "Karakter utama memakai jaket biru; lokasi tetap konsisten.",
             assetIds = listOf("asset-image-1", "asset-audio-2"),
+            scenes = original.scenes.mapIndexed { index, scene ->
+                if (index == 0) scene.copy(assetIds = setOf("asset-scene-1")) else scene
+            },
             characters = listOf(
                 CharacterBible(
                     id = "char-1",
@@ -36,6 +39,7 @@ class VideoProjectCodecTest {
         assertEquals(original.totalSceneDurationSeconds, decoded.totalSceneDurationSeconds)
         assertTrue(decoded.scenes.first().requiredAssets.contains("character"))
         assertEquals(listOf("asset-image-1", "asset-audio-2"), decoded.assetIds)
+        assertEquals(setOf("asset-scene-1"), decoded.scenes.first().assetIds)
     }
 
     @Test
@@ -49,6 +53,7 @@ class VideoProjectCodecTest {
 
         assertTrue(decoded.characters.isEmpty())
         assertTrue(decoded.assetIds.isEmpty())
+        assertTrue(decoded.scenes.all { it.assetIds.isEmpty() })
         assertEquals(original.sourcePrompt, decoded.sourcePrompt)
     }
 
