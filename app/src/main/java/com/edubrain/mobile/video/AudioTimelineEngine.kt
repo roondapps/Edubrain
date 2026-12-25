@@ -73,6 +73,12 @@ class AudioTimelineEngine {
                     issues += AudioTimelineIssue("INVALID_AUDIO_VOLUME", "$prefix: volume harus 0 sampai 1.")
                     return@clipLoop
                 }
+                if (clip.fadeInMillis < 0L || clip.fadeOutMillis < 0L ||
+                    clip.fadeInMillis + clip.fadeOutMillis > sourceDuration
+                ) {
+                    issues += AudioTimelineIssue("INVALID_AUDIO_FADE", "$prefix: total fade-in dan fade-out tidak boleh melebihi durasi klip.")
+                    return@clipLoop
+                }
                 clips += AudioTimelineClip(
                     id = clip.id,
                     sceneIndex = scene.index,
