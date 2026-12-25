@@ -11,6 +11,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Filament
 import com.google.android.filament.utils.ModelViewer
 import com.edubrain.mobile.video.AnimatedTargetState
+
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -19,6 +20,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+
+/** Metadata for one animation clip embedded in an imported GLB model. */
+data class GlbAnimationClipInfo(
+    val index: Int,
+    val name: String,
+    val durationSeconds: Float,
+)
 
 /**
  * Offline GLB preview backed by Filament.
@@ -33,6 +41,7 @@ fun FilamentGlbPreview(
     animationClipIndex: Int = 0,
     animationTimeSeconds: Float = 0f,
     playGlbAnimation: Boolean = false,
+    onAnimationClipsChanged: (List<GlbAnimationClipInfo>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
@@ -40,11 +49,13 @@ fun FilamentGlbPreview(
             setModelPath(filePath)
             setAnimatedState(animatedState)
             setGlbAnimation(animationClipIndex, animationTimeSeconds, playGlbAnimation)
+            setAnimationClipsCallback(onAnimationClipsChanged)
         } },
         update = { view ->
             view.setModelPath(filePath)
             view.setAnimatedState(animatedState)
             view.setGlbAnimation(animationClipIndex, animationTimeSeconds, playGlbAnimation)
+            view.setAnimationClipsCallback(onAnimationClipsChanged)
         },
         modifier = modifier,
     )
@@ -59,6 +70,7 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
     private var animationClipIndex: Int = 0
     private var animationTimeSeconds: Float = 0f
     private var playGlbAnimation: Boolean = false
+    private var onAnimationClipsChanged: (List<GlbAnimationClipInfo>) -> Unit = {}
     private var baseRootTransform: FloatArray? = null
     private var loadRequest = 0
     private var loader: ExecutorService? = null
@@ -78,6 +90,10 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
         animatedState = state
     }
 
+    fun setAnimationClipsCallback(callback: (List<GlbAnimationClipInfo>) -> Unit) {
+        onAnimationClipsChanged = callback
+    }
+
     fun setGlbAnimation(index: Int, timeSeconds: Float, enabled: Boolean) {
         animationClipIndex = index.coerceAtLeast(0)
         animationTimeSeconds = timeSeconds.coerceAtLeast(0f)
@@ -89,6 +105,7 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
         modelPath = path
         loadedPath = null
         baseRootTransform = null
+        onAnimationClipsChanged(emptyList())
         loadRequest++
         loadModelIfReady()
     }
@@ -156,6 +173,18 @@ private class FilamentGlbSurfaceView(context: Context) : SurfaceView(context) {
                     if (request != loadRequest || !isAttachedToWindow || modelViewer !== viewer) return@post
                     runCatching {
                         viewer.loadModelGlb(buffer)
+                        val animator = viewer.animator
+                        val clips = if (animator == null) emptyList() else {
+                            (0 until animator.animationCount).map { index ->
+                                val rawName = animator.getAnimationName(index).trim()
+                                GlbAnimationClipInfo(
+                                    index = index,
+                                    name = rawName.ifBlank { "Klip ${index + 1}" },
+                                    durationSeconds = animator.getAnimationDuration(index),
+                                )
+                            }
+                        }
+                        onAnimationClipsChanged(clips)
                         viewer.transformToUnitCube()
                         viewer.asset?.let { asset ->
                             val transforms = viewer.engine.transformManager

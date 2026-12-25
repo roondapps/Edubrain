@@ -40,6 +40,7 @@ fun Scene3DAnimationPreview(
     var localTimeSeconds by remember(sceneIndex, plan, targetId) { mutableFloatStateOf(0f) }
     var isPlaying by remember(sceneIndex, plan, targetId) { mutableStateOf(false) }
     var clipIndexText by remember(filePath) { mutableStateOf("0") }
+    var availableClips by remember(filePath) { mutableStateOf(emptyList<GlbAnimationClipInfo>()) }
     val clipIndex = clipIndexText.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val duration = durationSeconds.coerceAtLeast(1)
     LaunchedEffect(isPlaying, duration, sceneIndex, plan, targetId) {
@@ -88,8 +89,26 @@ fun Scene3DAnimationPreview(
             animationClipIndex = clipIndex,
             animationTimeSeconds = localTimeSeconds,
             playGlbAnimation = true,
+            onAnimationClipsChanged = { availableClips = it },
             modifier = Modifier.fillMaxWidth().height(260.dp),
         )
+        if (availableClips.isEmpty()) {
+            Text(
+                "Belum ada klip animasi terdeteksi. Pastikan GLB memiliki animation clip yang valid.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Text(
+                "Klip animasi terdeteksi (${availableClips.size}):",
+                style = MaterialTheme.typography.labelMedium,
+            )
+            availableClips.forEach { clip ->
+                Text(
+                    "${clip.index}: ${clip.name} · %.2f detik".format(clip.durationSeconds),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 if (localTimeSeconds >= duration.toFloat()) localTimeSeconds = 0f
