@@ -56,6 +56,8 @@ data class AudioClipDraft(
     val sourceEndMillis: Long,
     val volume: Float = 1f,
     val muted: Boolean = false,
+    val fadeInMillis: Long = 0L,
+    val fadeOutMillis: Long = 0L,
 )
 
 data class VideoSceneDraft(
