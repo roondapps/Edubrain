@@ -5,12 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.edubrain.mobile.video.SceneAnimationPlan
 import com.edubrain.mobile.video.SceneRuntimeStateEvaluator
 import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
 
 /**
  * Lightweight 2D transform preview for scene keyframes.
@@ -35,7 +40,20 @@ fun SceneAnimationPreview(
     modifier: Modifier = Modifier,
 ) {
     var localTimeSeconds by remember(sceneIndex, plan) { mutableFloatStateOf(0f) }
+    var isPlaying by remember(sceneIndex, plan) { mutableStateOf(false) }
     val duration = durationSeconds.coerceAtLeast(1)
+    LaunchedEffect(isPlaying, duration, sceneIndex, plan) {
+        while (isPlaying) {
+            delay(33L)
+            val next = localTimeSeconds + 0.033f
+            if (next >= duration.toFloat()) {
+                localTimeSeconds = duration.toFloat()
+                isPlaying = false
+            } else {
+                localTimeSeconds = next
+            }
+        }
+    }
     val globalTime = sceneStartMillis + (localTimeSeconds * 1_000f).roundToLong()
     val target = remember(plan, globalTime, sceneIndex) {
         SceneRuntimeStateEvaluator().evaluate(plan, globalTime)
@@ -111,9 +129,25 @@ fun SceneAnimationPreview(
                 )
             }
         }
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = {
+                    if (localTimeSeconds >= duration.toFloat()) localTimeSeconds = 0f
+                    isPlaying = !isPlaying
+                },
+            ) { Text(if (isPlaying) "Jeda" else "Putar") }
+            OutlinedButton(
+                onClick = {
+                    isPlaying = false
+                    localTimeSeconds = 0f
+                },
+            ) { Text("Awal") }
+        }
         Slider(
             value = localTimeSeconds.coerceIn(0f, duration.toFloat()),
-            onValueChange = { localTimeSeconds = it },
+            onValueChange = { isPlaying = false; localTimeSeconds = it },
             valueRange = 0f..duration.toFloat(),
         )
         Text(
