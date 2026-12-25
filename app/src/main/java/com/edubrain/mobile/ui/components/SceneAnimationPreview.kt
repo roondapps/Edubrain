@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,15 +40,15 @@ fun SceneAnimationPreview(
     modifier: Modifier = Modifier,
 ) {
     var localTimeSeconds by remember(sceneIndex, plan) { mutableFloatStateOf(0f) }
-    var isPlaying by remember(sceneIndex, plan) { mutableFloatStateOf(0f) }
+    var isPlaying by remember(sceneIndex, plan) { mutableStateOf(false) }
     val duration = durationSeconds.coerceAtLeast(1)
     LaunchedEffect(isPlaying, duration, sceneIndex, plan) {
-        while (isPlaying > 0f) {
+        while (isPlaying) {
             delay(33L)
             val next = localTimeSeconds + 0.033f
             if (next >= duration.toFloat()) {
                 localTimeSeconds = duration.toFloat()
-                isPlaying = 0f
+                isPlaying = false
             } else {
                 localTimeSeconds = next
             }
@@ -134,9 +135,9 @@ fun SceneAnimationPreview(
             Button(
                 onClick = {
                     if (localTimeSeconds >= duration.toFloat()) localTimeSeconds = 0f
-                    isPlaying = if (isPlaying > 0f) 0f else 1f
+                    isPlaying = !isPlaying
                 },
-            ) { Text(if (isPlaying > 0f) "Jeda" else "Putar") }
+            ) { Text(if (isPlaying) "Jeda" else "Putar") }
             OutlinedButton(
                 onClick = {
                     isPlaying = 0f
