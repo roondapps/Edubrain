@@ -12,12 +12,6 @@ import com.google.android.filament.Filament
 import com.google.android.filament.utils.ModelViewer
 import com.edubrain.mobile.video.AnimatedTargetState
 
-/** Metadata for one animation clip embedded in an imported GLB model. */
-data class GlbAnimationClipInfo(
-    val index: Int,
-    val name: String,
-    val durationSeconds: Float,
-)
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,6 +20,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+
+/** Metadata for one animation clip embedded in an imported GLB model. */
+data class GlbAnimationClipInfo(
+    val index: Int,
+    val name: String,
+    val durationSeconds: Float,
+)
 
 /**
  * Offline GLB preview backed by Filament.
