@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import com.edubrain.mobile.ui.components.SceneAnimationPreview
 import com.edubrain.mobile.ui.components.Scene3DAnimationPreview
+import com.edubrain.mobile.ui.components.AudioClipPreviewButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -485,6 +486,16 @@ fun VideoStudioScreen() {
                             sceneAudioClips.forEach { clip ->
                                 val audioAsset = availableAssets.firstOrNull { it.id == clip.assetId }
                                 Text(audioAsset?.name ?: "Audio tidak ditemukan", style = MaterialTheme.typography.bodyMedium)
+                                if (audioAsset != null) {
+                                    AudioClipPreviewButton(
+                                        filePath = audioAsset.filePath,
+                                        sourceStartMillis = clip.sourceStartMillis,
+                                        sourceEndMillis = clip.sourceEndMillis,
+                                        volume = clip.volume,
+                                        muted = clip.muted,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                                 OutlinedTextField(
                                     value = (clip.timelineStartMillis / 1_000L).toString(),
                                     onValueChange = { value ->
@@ -574,7 +585,7 @@ fun VideoStudioScreen() {
                             Text("${issue.code}: ${issue.message}", color = MaterialTheme.colorScheme.error)
                         }
                         if (audioTimeline.isValid) {
-                            Text("Penempatan audio valid. Audio belum diputar atau dicampur.", color = MaterialTheme.colorScheme.primary)
+                            Text("Penempatan audio valid. Potongan audio dapat dipratinjau; sinkronisasi timeline dan mixing belum tersedia.", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
