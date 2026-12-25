@@ -25,6 +25,19 @@ data class VideoSceneDraft(
     val requiredAssets: Set<String>,
 )
 
+/** Stable visual identity reused across every scene in a project. */
+data class CharacterBible(
+    val id: String,
+    val name: String,
+    val role: String = "Karakter utama",
+    val appearance: String = "",
+    val outfit: String = "",
+    val colorPalette: String = "",
+    val voiceDescription: String = "",
+    val personality: String = "",
+    val continuityRules: String = "Pertahankan wajah, proporsi tubuh, rambut, pakaian, dan warna pada semua adegan.",
+)
+
 data class VideoProjectDraft(
     val id: String,
     val title: String,
@@ -35,6 +48,7 @@ data class VideoProjectDraft(
     val targetDurationSeconds: Int,
     val scenes: List<VideoSceneDraft>,
     val aiTreatment: String = "",
+    val characters: List<CharacterBible> = emptyList(),
     val renderStatus: VideoRenderStatus = VideoRenderStatus.STORYBOARD_READY,
 ) {
     val totalSceneDurationSeconds: Int

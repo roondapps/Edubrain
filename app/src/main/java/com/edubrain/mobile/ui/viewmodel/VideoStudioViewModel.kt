@@ -92,6 +92,18 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                     appendLine("Judul: ${draft.title}")
                     appendLine("Gaya visual: ${draft.visualStyle}")
                     appendLine("Rasio: ${draft.aspectRatio}; durasi: ${draft.targetDurationSeconds} detik.")
+                    if (draft.characters.isNotEmpty()) {
+                        appendLine("CHARACTER BIBLE — identitas berikut wajib konsisten di semua adegan:")
+                        draft.characters.forEach { character ->
+                            appendLine("Karakter: ${character.name}; peran: ${character.role}.")
+                            appendLine("Ciri fisik/wajah: ${character.appearance}")
+                            appendLine("Pakaian/aksesori: ${character.outfit}")
+                            appendLine("Palet warna: ${character.colorPalette}")
+                            appendLine("Suara: ${character.voiceDescription}")
+                            appendLine("Kepribadian: ${character.personality}")
+                            appendLine("Aturan kontinuitas: ${character.continuityRules}")
+                        }
+                    }
                     draft.scenes.forEach { scene ->
                         appendLine("Adegan ${scene.index} (${scene.durationSeconds} detik): ${scene.title}")
                         appendLine("Narasi: ${scene.narration}")
