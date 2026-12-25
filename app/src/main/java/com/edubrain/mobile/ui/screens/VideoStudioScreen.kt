@@ -530,7 +530,7 @@ fun VideoStudioScreen() {
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                Text("Volume \${(clip.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                                Text("Volume ${(clip.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                                 androidx.compose.material3.Slider(
                                     value = clip.volume.coerceIn(0f, 1f),
                                     onValueChange = { volume ->
@@ -566,12 +566,12 @@ fun VideoStudioScreen() {
                         Text("Audio Timeline", style = MaterialTheme.typography.titleMedium)
                         audioTimeline.clips.forEach { clip ->
                             Text(
-                                "\${clip.label}: \${formatTimelineTime(clip.timelineStartMillis)} – \${formatTimelineTime(clip.timelineEndMillis)} · volume \${(clip.volume * 100).toInt()}% \${if (clip.muted) "· bisu" else ""}",
+                                "${clip.label}: ${formatTimelineTime(clip.timelineStartMillis)} – ${formatTimelineTime(clip.timelineEndMillis)} · volume ${(clip.volume * 100).toInt()}% ${if (clip.muted) "· bisu" else ""}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         audioTimeline.issues.forEach { issue ->
-                            Text("\${issue.code}: \${issue.message}", color = MaterialTheme.colorScheme.error)
+                            Text("${issue.code}: ${issue.message}", color = MaterialTheme.colorScheme.error)
                         }
                         if (audioTimeline.isValid) {
                             Text("Penempatan audio valid. Audio belum diputar atau dicampur.", color = MaterialTheme.colorScheme.primary)
