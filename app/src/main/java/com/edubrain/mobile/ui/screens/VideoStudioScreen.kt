@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import com.edubrain.mobile.ui.components.SceneAnimationPreview
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -410,6 +411,12 @@ fun VideoStudioScreen() {
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
+                        SceneAnimationPreview(
+                            plan = sceneAnimationPlan,
+                            sceneIndex = scene.index,
+                            sceneStartMillis = timeline.scenes.firstOrNull { it.sceneIndex == scene.index }?.startMillis ?: 0L,
+                            durationSeconds = scene.durationSeconds,
+                        )
                         Text("Aset untuk adegan ini", style = MaterialTheme.typography.labelLarge)
                         val sceneEligibleAssets = availableAssets.filter { it.id in project.assetIds }
                         if (sceneEligibleAssets.isEmpty()) {
