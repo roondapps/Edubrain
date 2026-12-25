@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import com.edubrain.mobile.ui.components.SceneAnimationPreview
+import com.edubrain.mobile.ui.components.Scene3DAnimationPreview
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -325,6 +326,9 @@ fun VideoStudioScreen() {
                         var keyframeValue by remember(scene.index) { mutableStateOf("0") }
                         var animationProperty by remember(scene.index) { mutableStateOf(AnimationProperty.POSITION_X) }
                         var interpolation by remember(scene.index) { mutableStateOf(KeyframeInterpolation.LINEAR) }
+                        val sceneModelAssets = availableAssets.filter {
+                            it.id in scene.assetIds && it.type == "MODEL" && it.filePath.isNotBlank()
+                        }
                         val sceneAnimationPlan = remember(project, timeline) {
                             SceneAnimationEngine().compile(project, timeline)
                         }
@@ -364,7 +368,9 @@ fun VideoStudioScreen() {
                                     error = "Waktu keyframe harus berada dalam durasi adegan."
                                 } else {
                                     updateScene(scene.index) { current ->
-                                        val targetId = "scene-${scene.index}-camera"
+                                        val targetAsset = sceneModelAssets.firstOrNull()
+                                        val targetId = targetAsset?.id ?: "scene-${scene.index}-camera"
+                                        val targetName = targetAsset?.name ?: "Kamera adegan ${scene.index}"
                                         val existing = current.animationTracks.firstOrNull {
                                             it.targetId == targetId && it.property == animationProperty
                                         }
@@ -375,7 +381,7 @@ fun VideoStudioScreen() {
                                         val updatedTrack = SceneAnimationTrack(
                                             id = existing?.id ?: UUID.randomUUID().toString(),
                                             targetId = targetId,
-                                            targetName = "Kamera adegan ${scene.index}",
+                                            targetName = targetName,
                                             property = animationProperty,
                                             keyframes = updatedFrames,
                                         )
@@ -417,6 +423,28 @@ fun VideoStudioScreen() {
                             sceneStartMillis = timeline.scenes.firstOrNull { it.sceneIndex == scene.index }?.startMillis ?: 0L,
                             durationSeconds = scene.durationSeconds,
                         )
+                        if (sceneModelAssets.isNotEmpty()) {
+                            Text(
+                                "Target keyframe 3D: ${sceneModelAssets.first().name}. Keyframe baru akan diterapkan ke model ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            sceneModelAssets.forEach { modelAsset ->
+                                Scene3DAnimationPreview(
+                                    filePath = modelAsset.filePath,
+                                    targetId = modelAsset.id,
+                                    targetName = modelAsset.name,
+                                    plan = sceneAnimationPlan,
+                                    sceneIndex = scene.index,
+                                    sceneStartMillis = timeline.scenes.firstOrNull { it.sceneIndex == scene.index }?.startMillis ?: 0L,
+                                    durationSeconds = scene.durationSeconds,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "Belum ada model .glb di adegan ini. Keyframe baru saat ini diarahkan ke kamera adegan.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         Text("Aset untuk adegan ini", style = MaterialTheme.typography.labelLarge)
                         val sceneEligibleAssets = availableAssets.filter { it.id in project.assetIds }
                         if (sceneEligibleAssets.isEmpty()) {
