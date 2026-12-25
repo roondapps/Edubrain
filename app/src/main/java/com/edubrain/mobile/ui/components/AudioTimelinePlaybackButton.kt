@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.edubrain.mobile.database.AssetEntity
 import com.edubrain.mobile.video.AudioTimelineClip
 import kotlin.math.max
@@ -227,7 +228,7 @@ fun AudioTimelinePlaybackButton(
         onDispose { controller.release() }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.dp(8))) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = {
                 if (isPlaying) controller.pause()
