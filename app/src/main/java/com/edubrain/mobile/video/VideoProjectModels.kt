@@ -15,6 +15,39 @@ enum class VideoRenderStatus {
     FAILED,
 }
 
+enum class AnimationProperty {
+    POSITION_X,
+    POSITION_Y,
+    POSITION_Z,
+    ROTATION_X,
+    ROTATION_Y,
+    ROTATION_Z,
+    SCALE_X,
+    SCALE_Y,
+    SCALE_Z,
+    OPACITY,
+}
+
+enum class KeyframeInterpolation {
+    LINEAR,
+    HOLD,
+    EASE_IN_OUT,
+}
+
+data class AnimationKeyframe(
+    val timeMillis: Long,
+    val value: Double,
+    val interpolation: KeyframeInterpolation = KeyframeInterpolation.LINEAR,
+)
+
+data class SceneAnimationTrack(
+    val id: String,
+    val targetId: String,
+    val targetName: String,
+    val property: AnimationProperty,
+    val keyframes: List<AnimationKeyframe>,
+)
+
 data class VideoSceneDraft(
     val index: Int,
     val title: String,
@@ -24,6 +57,7 @@ data class VideoSceneDraft(
     val durationSeconds: Int,
     val requiredAssets: Set<String>,
     val assetIds: Set<String> = emptySet(),
+    val animationTracks: List<SceneAnimationTrack> = emptyList(),
 )
 
 /** Stable visual identity reused across every scene in a project. */
