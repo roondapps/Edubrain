@@ -48,6 +48,16 @@ data class SceneAnimationTrack(
     val keyframes: List<AnimationKeyframe>,
 )
 
+data class AudioClipDraft(
+    val id: String,
+    val assetId: String,
+    val timelineStartMillis: Long = 0L,
+    val sourceStartMillis: Long = 0L,
+    val sourceEndMillis: Long,
+    val volume: Float = 1f,
+    val muted: Boolean = false,
+)
+
 data class VideoSceneDraft(
     val index: Int,
     val title: String,
@@ -58,6 +68,7 @@ data class VideoSceneDraft(
     val requiredAssets: Set<String>,
     val assetIds: Set<String> = emptySet(),
     val animationTracks: List<SceneAnimationTrack> = emptyList(),
+    val audioClips: List<AudioClipDraft> = emptyList(),
 )
 
 /** Stable visual identity reused across every scene in a project. */
