@@ -27,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edubrain.mobile.ui.viewmodel.VideoStudioViewModel
 import com.edubrain.mobile.video.CharacterBible
+import com.edubrain.mobile.video.AnimationKeyframe
+import com.edubrain.mobile.video.AnimationProperty
+import com.edubrain.mobile.video.KeyframeInterpolation
+import com.edubrain.mobile.video.SceneAnimationEngine
+import com.edubrain.mobile.video.SceneAnimationTrack
 import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
 import com.edubrain.mobile.video.VideoPromptPlanner
@@ -315,6 +320,96 @@ fun VideoStudioScreen() {
                         Text("Visual: ${scene.visualDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Kamera: ${scene.cameraDirection}", style = MaterialTheme.typography.bodySmall)
                         Text("Durasi: ${scene.durationSeconds} detik", style = MaterialTheme.typography.labelMedium)
+                        var keyframeTimeSeconds by remember(scene.index) { mutableStateOf("0") }
+                        var keyframeValue by remember(scene.index) { mutableStateOf("0") }
+                        var animationProperty by remember(scene.index) { mutableStateOf(AnimationProperty.POSITION_X) }
+                        var interpolation by remember(scene.index) { mutableStateOf(KeyframeInterpolation.LINEAR) }
+                        val sceneAnimationPlan = remember(project, timeline) {
+                            SceneAnimationEngine().compile(project, timeline)
+                        }
+                        Text("Editor keyframe", style = MaterialTheme.typography.labelLarge)
+                        Text("Atur nilai properti pada waktu tertentu. Keyframe disimpan di proyek.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val values = AnimationProperty.entries
+                                animationProperty = values[(values.indexOf(animationProperty) + 1) % values.size]
+                            }) { Text(animationProperty.name) }
+                            OutlinedButton(onClick = {
+                                val values = KeyframeInterpolation.entries
+                                interpolation = values[(values.indexOf(interpolation) + 1) % values.size]
+                            }) { Text(interpolation.name) }
+                        }
+                        OutlinedTextField(
+                            value = keyframeTimeSeconds,
+                            onValueChange = { keyframeTimeSeconds = it.filter { char -> char.isDigit() } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Waktu keyframe (detik)") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = keyframeValue,
+                            onValueChange = { keyframeValue = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Nilai ${animationProperty.name}") },
+                            singleLine = true,
+                        )
+                        Button(
+                            onClick = {
+                                val timeMillis = keyframeTimeSeconds.toLongOrNull()?.times(1_000L)
+                                val value = keyframeValue.toDoubleOrNull()
+                                if (timeMillis == null || value == null || !value.isFinite()) {
+                                    error = "Waktu dan nilai keyframe harus berupa angka yang valid."
+                                } else if (timeMillis !in 0L..(scene.durationSeconds.toLong() * 1_000L)) {
+                                    error = "Waktu keyframe harus berada dalam durasi adegan."
+                                } else {
+                                    updateScene(scene.index) { current ->
+                                        val targetId = "scene-${scene.index}-camera"
+                                        val existing = current.animationTracks.firstOrNull {
+                                            it.targetId == targetId && it.property == animationProperty
+                                        }
+                                        val updatedFrames = (existing?.keyframes.orEmpty()
+                                            .filterNot { it.timeMillis == timeMillis } +
+                                            AnimationKeyframe(timeMillis, value, interpolation))
+                                            .sortedBy { it.timeMillis }
+                                        val updatedTrack = SceneAnimationTrack(
+                                            id = existing?.id ?: UUID.randomUUID().toString(),
+                                            targetId = targetId,
+                                            targetName = "Kamera adegan ${scene.index}",
+                                            property = animationProperty,
+                                            keyframes = updatedFrames,
+                                        )
+                                        val tracks = if (existing == null) {
+                                            current.animationTracks + updatedTrack
+                                        } else {
+                                            current.animationTracks.map { if (it.id == existing.id) updatedTrack else it }
+                                        }
+                                        current.copy(animationTracks = tracks)
+                                    }
+                                    error = null
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Tambah / perbarui keyframe") }
+                        val sceneTracks = scene.animationTracks
+                        Text("Track tersimpan: ${sceneTracks.size} · Keyframe: ${sceneTracks.sumOf { it.keyframes.size }}")
+                        sceneTracks.forEach { track ->
+                            Text(
+                                "${track.property.name}: ${track.keyframes.joinToString { "${it.timeMillis / 1_000.0}s=${it.value}" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        val previewLocalMillis = keyframeTimeSeconds.toLongOrNull()?.times(1_000L) ?: 0L
+                        val previewValues = SceneAnimationEngine().sampleAt(
+                            sceneAnimationPlan,
+                            (timeline.scenes.firstOrNull { it.sceneIndex == scene.index }?.startMillis ?: 0L) +
+                                previewLocalMillis.coerceIn(0L, scene.durationSeconds.toLong() * 1_000L),
+                        ).filter { it.sceneIndex == scene.index }
+                        if (previewValues.isNotEmpty()) {
+                            Text(
+                                "Sampel evaluasi: ${previewValues.joinToString { "${it.property.name}=${"%.3f".format(it.value)}" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         Text("Aset untuk adegan ini", style = MaterialTheme.typography.labelLarge)
                         val sceneEligibleAssets = availableAssets.filter { it.id in project.assetIds }
                         if (sceneEligibleAssets.isEmpty()) {
