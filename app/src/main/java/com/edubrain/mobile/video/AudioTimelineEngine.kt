@@ -90,6 +90,8 @@ class AudioTimelineEngine {
                     sourceEndMillis = clip.sourceEndMillis,
                     volume = clip.volume,
                     muted = clip.muted,
+                    fadeInMillis = clip.fadeInMillis,
+                    fadeOutMillis = clip.fadeOutMillis,
                 )
             }
         }
