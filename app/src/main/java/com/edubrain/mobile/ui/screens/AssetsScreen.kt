@@ -1,5 +1,7 @@
 package com.edubrain.mobile.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,9 @@ fun AssetsScreen() {
     val viewModel: AssetRegistryViewModel = viewModel()
     val assets by viewModel.assets.collectAsState()
     val message by viewModel.message.collectAsState()
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importMedia)
+    }
 
     var search by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
@@ -93,6 +98,10 @@ fun AssetsScreen() {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (formVisible) "Tutup formulir" else "Tambah aset") }
+        OutlinedButton(
+            onClick = { importLauncher.launch(arrayOf("image/*", "audio/*", "video/*")) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Impor gambar, audio, atau video dari ponsel") }
 
         if (formVisible) {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -154,7 +163,7 @@ fun AssetsScreen() {
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Simpan metadata") }
                     Text(
-                        "Catatan: versi ini menyimpan katalog dan lokasi file, belum mengimpor atau menyalin file media.",
+                        "File yang diimpor disalin ke penyimpanan internal aplikasi. Batas ukuran setiap file 250 MB.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
