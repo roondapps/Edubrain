@@ -82,15 +82,15 @@ class VideoExportPreflightEngine {
                 it.type.equals("IMAGE", true) || it.type.equals("MODEL", true)
             }
             if (visualAssets.isEmpty()) {
-                warning("SCENE_WITHOUT_VISUAL_ASSET", "Adegan \${scene.index} belum memiliki aset visual terpasang.")
+                warning("SCENE_WITHOUT_VISUAL_ASSET", "Adegan ${scene.index} belum memiliki aset visual terpasang.")
             }
             sceneAssets.filter { it.type.equals("MODEL", true) }
                 .filterNot { it.filePath.endsWith(".glb", ignoreCase = true) }
                 .forEach {
-                    warning("MODEL_FORMAT_NOT_PREVIEWABLE", "Model \${it.name} bukan file GLB; pratinjau 3D saat ini memerlukan GLB.")
+                    warning("MODEL_FORMAT_NOT_PREVIEWABLE", "Model ${it.name} bukan file GLB; pratinjau 3D saat ini memerlukan GLB.")
                 }
             sceneAssets.filter { it.type.equals("VIDEO", true) }.forEach {
-                warning("VIDEO_ASSET_RENDER_SUPPORT_PENDING", "Aset video \${it.name} belum didukung oleh pipeline render proyek.")
+                warning("VIDEO_ASSET_RENDER_SUPPORT_PENDING", "Aset video ${it.name} belum didukung oleh pipeline render proyek.")
             }
         }
 
