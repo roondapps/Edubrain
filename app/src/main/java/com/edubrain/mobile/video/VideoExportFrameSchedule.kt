@@ -82,7 +82,8 @@ data class VideoExportFrameSchedule(
             } catch (_: ArithmeticException) {
                 throw IllegalArgumentException("Durasi timeline terlalu besar untuk dijadwalkan.")
             }
-            val frameCount = (scaledDuration + MILLIS_PER_SECOND - 1L) / MILLIS_PER_SECOND
+            val frameCount = scaledDuration / MILLIS_PER_SECOND +
+                if (scaledDuration % MILLIS_PER_SECOND == 0L) 0L else 1L
             require(frameCount <= maxFrames) {
                 "Ekspor membutuhkan $frameCount frame; batas aman adalah $maxFrames."
             }
