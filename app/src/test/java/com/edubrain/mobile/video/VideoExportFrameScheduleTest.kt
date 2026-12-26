@@ -64,7 +64,7 @@ class VideoExportFrameScheduleTest {
         assertThrows(IllegalArgumentException::class.java) {
             VideoExportFrameSchedule.create(timeline, 25)
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             VideoExportFrameSchedule.create(timeline, 60, maxFrames = 100)
         }
     }
@@ -73,7 +73,7 @@ class VideoExportFrameScheduleTest {
     fun rejectsEmptyTimeline() {
         val timeline = timeline(durationMillis = 0L, scenes = emptyList())
 
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             VideoExportFrameSchedule.create(timeline, 30)
         }
     }
