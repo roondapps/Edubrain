@@ -42,6 +42,7 @@ import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
 import com.edubrain.mobile.video.VideoPromptPlanner
 import com.edubrain.mobile.video.SceneTimelineEngine
+import com.edubrain.mobile.video.VideoExportPreflightEngine
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
@@ -121,6 +122,10 @@ fun VideoStudioScreen() {
         draft?.let { project ->
             val timeline = SceneTimelineEngine().compile(project, availableAssets)
             val audioTimeline = AudioTimelineEngine().compile(project, availableAssets, timeline)
+            val animationPlan = SceneAnimationEngine().compile(project, timeline)
+            val exportPreflight = VideoExportPreflightEngine().compile(
+                project, availableAssets, timeline, animationPlan, audioTimeline,
+            )
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -630,6 +635,36 @@ fun VideoStudioScreen() {
                             Text("Penempatan audio valid. Potongan audio dapat dipratinjau; sinkronisasi timeline dan mixing belum tersedia.", color = MaterialTheme.colorScheme.primary)
                         }
                     }
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Pemeriksaan sebelum ekspor MP4", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Durasi ${exportPreflight.durationMillis / 1_000L} detik · ${exportPreflight.settings.width} × ${exportPreflight.settings.height} · ${exportPreflight.settings.framesPerSecond} FPS",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        if (exportPreflight.isStructurallyValid) {
+                            "Struktur proyek valid untuk tahap persiapan ekspor."
+                        } else {
+                            "Ada masalah yang harus diperbaiki sebelum proyek dapat diproses."
+                        },
+                        color = if (exportPreflight.isStructurallyValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                    exportPreflight.errors.forEach { issue ->
+                        Text("GAGAL · ${issue.code}: ${issue.message}", color = MaterialTheme.colorScheme.error)
+                    }
+                    exportPreflight.warnings.forEach { issue ->
+                        Text("PERINGATAN · ${issue.message}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "Catatan: ini pemeriksaan kesiapan data, bukan tombol render. Encoder video MP4 dan proses mixing audio final masih dalam tahap pembangunan; belum ada file video yang dibuat.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
