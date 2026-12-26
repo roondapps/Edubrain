@@ -1,6 +1,7 @@
 package com.edubrain.mobile.video
 
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.view.Surface
@@ -27,8 +28,8 @@ data class Mp4VideoConfig(
 
     companion object {
         fun fromExportSettings(settings: VideoExportSettings): Mp4VideoConfig {
-            val width = settings.width
-            val height = settings.height
+            val width = settings.width / 2 * 2
+            val height = settings.height / 2 * 2
             val pixelsPerSecond = width.toLong() * height.toLong() * settings.framesPerSecond
             val bitRate = (pixelsPerSecond / 5L).coerceIn(2_000_000L, 20_000_000L).toInt()
             return Mp4VideoConfig(
@@ -90,7 +91,7 @@ class Mp4SurfaceEncoder(
             }
 
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, config.width, config.height).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfoColorFormat.SURFACE)
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, config.bitRate)
                 setInteger(MediaFormat.KEY_FRAME_RATE, config.framesPerSecond)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, config.iFrameIntervalSeconds)
@@ -220,9 +221,5 @@ class Mp4SurfaceEncoder(
         muxer = null
         muxerStarted = false
         if (deleteOutput) runCatching { outputFile.delete() }
-    }
-
-    private object MediaCodecInfoColorFormat {
-        const val SURFACE = 0x7F000789 // MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
     }
 }
