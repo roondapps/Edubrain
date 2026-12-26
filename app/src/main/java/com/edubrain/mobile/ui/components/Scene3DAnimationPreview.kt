@@ -44,6 +44,7 @@ fun Scene3DAnimationPreview(
     val clipIndex = clipIndexText.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val selectedClip = availableClips.firstOrNull { it.index == clipIndex }
     val duration = durationSeconds.coerceAtLeast(1)
+
     LaunchedEffect(isPlaying, duration, sceneIndex, plan, targetId) {
         while (isPlaying) {
             delay(33L)
@@ -56,6 +57,7 @@ fun Scene3DAnimationPreview(
             }
         }
     }
+
     val globalTime = sceneStartMillis + (localTimeSeconds * 1_000f).roundToLong()
     val evaluated = remember(plan, globalTime, sceneIndex, targetId) {
         SceneRuntimeStateEvaluator().evaluate(plan, globalTime)
@@ -73,12 +75,22 @@ fun Scene3DAnimationPreview(
     ) {
         Text("Pratinjau animasi 3D · $targetName", style = MaterialTheme.typography.labelLarge)
         Text(
-            "Keyframe menggerakkan root model. Jika file GLB memiliki rig dan klip animasi, klip tulang bawaan juga dapat diputar mengikuti waktu pratinjau.",
+            "Model GLB dirender langsung oleh Filament. Geser waktu atau putar adegan untuk melihat keyframe dan klip tulang bawaan model.",
             style = MaterialTheme.typography.bodySmall,
         )
+        FilamentGlbPreview(
+            filePath = filePath,
+            animatedState = state,
+            animationClipIndex = clipIndex,
+            animationTimeSeconds = localTimeSeconds,
+            playGlbAnimation = isPlaying,
+            onAnimationClipsChanged = { clips -> availableClips = clips },
+            modifier = Modifier.fillMaxWidth().height(260.dp),
+        )
+
         if (availableClips.isEmpty()) {
             Text(
-                "Belum ada klip animasi terdeteksi. Jika model memang memiliki animasi, periksa apakah file GLB valid.",
+                "Belum ada klip animasi tulang yang terdeteksi. Keyframe transformasi tetap dapat digunakan.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
@@ -122,6 +134,7 @@ fun Scene3DAnimationPreview(
                 }
             }
         }
+
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 if (localTimeSeconds >= duration.toFloat()) localTimeSeconds = 0f
