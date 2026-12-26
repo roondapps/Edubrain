@@ -14,8 +14,15 @@ class VideoExportPreflightEngineTest {
         val project = VideoPromptPlanner(idFactory = { "export-ready" })
             .createDraft("Adegan visual.", requestedDurationSeconds = 5)
         val assets = listOf(asset("model", "MODEL", "/assets/character.glb"))
+        // Keep this fixture to one five-second scene so the timeline duration
+        // matches the requested duration asserted below.
         val draft = project.copy(
-            scenes = listOf(project.scenes.first().copy(assetIds = setOf("model"))),
+            scenes = listOf(
+                project.scenes.first().copy(
+                    durationSeconds = 5,
+                    assetIds = setOf("model"),
+                ),
+            ),
         )
         val timeline = SceneTimelineEngine().compile(draft, assets)
         val animation = SceneAnimationEngine().compile(draft, timeline)
