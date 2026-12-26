@@ -1,7 +1,7 @@
 package com.edubrain.mobile.video
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFailsWith
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class VideoExportFrameScheduleTest {
@@ -61,7 +61,7 @@ class VideoExportFrameScheduleTest {
             scenes = listOf(scene(1, 0L, 10_000L)),
         )
 
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             VideoExportFrameSchedule.create(timeline, 25)
         }
         assertFailsWith<IllegalArgumentException> {
