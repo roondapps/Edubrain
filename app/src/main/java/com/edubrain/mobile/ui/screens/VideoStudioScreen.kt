@@ -637,7 +637,6 @@ fun VideoStudioScreen() {
                     }
                 }
             }
-        }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -668,7 +667,8 @@ fun VideoStudioScreen() {
                     )
                 }
             }
-                if (savedProjects.isNotEmpty()) {
+        }
+        if (savedProjects.isNotEmpty()) {
             Text("Proyek tersimpan", style = MaterialTheme.typography.titleLarge)
             savedProjects.forEach { saved ->
                 Card(modifier = Modifier.fillMaxWidth()) {
