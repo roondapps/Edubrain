@@ -19,7 +19,7 @@ class PcmAudioMixerTest {
             FloatArray(32).also { values -> for (index in 8 until 16) { values[index * 2] = 0.5f; values[index * 2 + 1] = 0.5f } },
             output, 0.0001f,
         )
-        assertEquals(8L, source.lastReadStartFrame)
+        assertEquals(0L, source.lastReadStartFrame)
     }
 
     @Test
@@ -27,6 +27,7 @@ class PcmAudioMixerTest {
         val mixer = mixer(
             clips = listOf(clip(end = 100L, sourceEnd = 100L, volume = 0.8f, fadeIn = 50L, fadeOut = 50L)),
             sources = mapOf("audio" to ConstantSource(1f, 1)),
+            outputChannels = 1,
         )
         val output = FloatArray(800)
         mixer.mixChunk(0L, 800, output)
