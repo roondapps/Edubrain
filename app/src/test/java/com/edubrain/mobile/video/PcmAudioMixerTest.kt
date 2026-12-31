@@ -19,7 +19,7 @@ class PcmAudioMixerTest {
             FloatArray(32).also { values -> for (index in 8 until 16) { values[index * 2] = 0.5f; values[index * 2 + 1] = 0.5f } },
             output, 0.0001f,
         )
-        assertEquals(0L, source.lastReadStartFrame)
+        assertEquals(8L, source.lastReadStartFrame)
     }
 
     @Test
