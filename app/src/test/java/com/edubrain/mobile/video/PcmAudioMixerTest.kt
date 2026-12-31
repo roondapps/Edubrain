@@ -8,7 +8,7 @@ import org.junit.Test
 class PcmAudioMixerTest {
     @Test
     fun mixesStereoClipAtItsTimelineOffset() {
-        val source = ConstantSource(sample = 0.5f, channels = 2)
+        val source = ConstantSource(sample = 0.5f, channelCount = 2)
         val mixer = mixer(
             clips = listOf(clip(start = 1L, end = 2L, sourceEnd = 1L)),
             sources = mapOf("audio" to source),
