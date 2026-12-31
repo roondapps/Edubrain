@@ -12,7 +12,7 @@ class FilePcm16AudioSource(
     file: File,
     override val sampleRate: Int,
     override val channelCount: Int,
-) : PcmAudioSource, Closeable {
+) : SizedPcmAudioSource, Closeable {
     private val input = RandomAccessFile(file, "r")
     private val bytesPerFrame: Int
     val frameCount: Long
