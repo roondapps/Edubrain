@@ -10,16 +10,16 @@ class PcmAudioMixerTest {
     fun mixesStereoClipAtItsTimelineOffset() {
         val source = ConstantSource(sample = 0.5f, channels = 2)
         val mixer = mixer(
-            clips = listOf(clip(start = 100L, end = 200L, sourceEnd = 100L)),
+            clips = listOf(clip(start = 1L, end = 2L, sourceEnd = 1L)),
             sources = mapOf("audio" to source),
         )
-        val output = FloatArray(12)
-        mixer.mixChunk(0L, 6, output)
+        val output = FloatArray(32)
+        mixer.mixChunk(0L, 16, output)
         assertArrayEquals(
-            floatArrayOf(0f, 0f, 0f, 0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0f, 0f),
+            FloatArray(32).also { values -> for (index in 8 until 16) { values[index * 2] = 0.5f; values[index * 2 + 1] = 0.5f } },
             output, 0.0001f,
         )
-        assertEquals(2L, source.lastReadStartFrame)
+        assertEquals(0L, source.lastReadStartFrame)
     }
 
     @Test
@@ -28,12 +28,12 @@ class PcmAudioMixerTest {
             clips = listOf(clip(end = 100L, sourceEnd = 100L, volume = 0.8f, fadeIn = 50L, fadeOut = 50L)),
             sources = mapOf("audio" to ConstantSource(1f, 1)),
         )
-        val output = FloatArray(10)
-        mixer.mixChunk(0L, 10, output)
-        assertEquals(0.16f, output[0], 0.0001f)
-        assertEquals(0.8f, output[4], 0.0001f)
-        assertEquals(0.8f, output[5], 0.0001f)
-        assertEquals(0.16f, output[9], 0.0001f)
+        val output = FloatArray(800)
+        mixer.mixChunk(0L, 800, output)
+        assertEquals(0.002f, output[0], 0.0001f)
+        assertEquals(0.8f, output[399], 0.0001f)
+        assertEquals(0.8f, output[400], 0.0001f)
+        assertEquals(0.002f, output[799], 0.0001f)
     }
 
     @Test
@@ -115,7 +115,7 @@ class PcmAudioMixerTest {
     ) = PcmAudioMixer(
         plan = AudioTimelinePlan("mixer-test", clips, emptyList()),
         sources = sources,
-        format = PcmMixFormat(sampleRate = 20, channelCount = outputChannels),
+        format = PcmMixFormat(sampleRate = 8_000, channelCount = outputChannels),
     )
 
     private fun clip(
@@ -145,7 +145,7 @@ class PcmAudioMixerTest {
     private class ConstantSource(
         private val sample: Float,
         override val channelCount: Int,
-        override val sampleRate: Int = 20,
+        override val sampleRate: Int = 8_000,
     ) : PcmAudioSource {
         var lastReadStartFrame = -1L
         override fun readFrames(startFrame: Long, frameCount: Int, destination: FloatArray): Int {
