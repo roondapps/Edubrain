@@ -52,7 +52,7 @@ class LinearPcmAudioResampler(
         val lastOutputFrame = startFrame + availableOutputFrames - 1L
         val lastSourcePosition = lastOutputFrame.toDouble() * source.sampleRate / sampleRate
         val firstSourceFrame = floor(firstSourcePosition).toLong()
-        val lastSourceFrame = floor(lastSourcePosition).toLong().coerceAtMost(source.frameCount - 1L)
+        val lastSourceFrame = ceil(lastSourcePosition).toLong().coerceAtMost(source.frameCount - 1L)
         val inputFrameCount = (lastSourceFrame - firstSourceFrame + 1L).toInt()
         require(inputFrameCount <= maxInputChunkFrames) {
             "Permintaan resampling terlalu besar; baca dalam chunk lebih kecil."
