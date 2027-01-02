@@ -1,5 +1,7 @@
 package com.edubrain.mobile.video
 
+import java.io.Closeable
+
 /**
  * VideoExportFrameSink that renders H.264 frames and feeds synchronized mixed
  * PCM chunks to the AAC encoder. Audio is advanced to each video frame boundary
@@ -57,12 +59,32 @@ class Mp4AvExportFrameSink(
             "Tidak semua frame video sudah dikirim ke encoder."
         }
         feedAudioUntil(totalAudioFrames)
-        session.finish()
-        finished = true
+        try {
+            closeRenderer()
+            session.finish()
+            finished = true
+        } catch (error: Exception) {
+            runCatching { session.cancel() }
+            finished = true
+            throw error
+        }
     }
 
     override fun cancel() {
         if (!started || finished) return
+        try {
+            closeRenderer()
+        } finally {
+            session.cancel()
+        }
+        finished = true
+    }
+
+    private fun closeRenderer() {
+        (renderer as? Closeable)?.close()
+    }
+
+    private fun unusedCancelCleanup() {
         try {
             session.cancel()
         } finally {
