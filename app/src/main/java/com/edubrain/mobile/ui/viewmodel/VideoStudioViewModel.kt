@@ -233,7 +233,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                         height = 720,
                         framesPerSecond = 30,
                     )
-                    SingleGlbMp4Exporter().export(
+                    val exportResult = SingleGlbMp4Exporter().export(
                         timeline = timeline,
                         settings = settings,
                         modelFile = modelFile,
@@ -270,7 +270,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                         throw error
                     }
                 }
-                _message.value = "Video MP4 berhasil disimpan ke Galeri: Movies/Edubrain. Durasi ${result.durationMillis / 1000L} detik, ${result.framesWritten} frame."
+                _message.value = "Video MP4 berhasil disimpan ke Galeri: Movies/Edubrain. Durasi ${exportResult.durationMillis / 1000L} detik, ${exportResult.framesWritten} frame."
             } catch (error: CancellationException) {
                 _message.value = "Ekspor MP4 dibatalkan."
                 throw error
