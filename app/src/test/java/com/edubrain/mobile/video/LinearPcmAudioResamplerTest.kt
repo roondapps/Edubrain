@@ -9,7 +9,7 @@ class LinearPcmAudioResamplerTest {
     @Test
     fun upsamplesWithLinearInterpolationAndClampsLastSample() {
         val resampler = LinearPcmAudioResampler(
-            source = ArraySource(floatArrayOf(0f, 0.25f, 0.5f), sampleRate = 8_000, channels = 1),
+            source = ArraySource(floatArrayOf(0f, 0.25f, 0.5f), sampleRate = 8_000, channelCount = 1),
             sampleRate = 16_000,
         )
         assertEquals(6L, resampler.frameCount)
@@ -21,7 +21,7 @@ class LinearPcmAudioResamplerTest {
     @Test
     fun downsamplesBySamplingAtOutputFramePositions() {
         val resampler = LinearPcmAudioResampler(
-            source = ArraySource(floatArrayOf(0f, 0.25f, 0.5f, 0.75f), sampleRate = 16_000, channels = 1),
+            source = ArraySource(floatArrayOf(0f, 0.25f, 0.5f, 0.75f), sampleRate = 16_000, channelCount = 1),
             sampleRate = 8_000,
         )
         val output = FloatArray(2)
@@ -34,7 +34,7 @@ class LinearPcmAudioResamplerTest {
         val source = ArraySource(
             floatArrayOf(0f, 1f, 0.5f, 0.5f, 1f, 0f),
             sampleRate = 8_000,
-            channels = 2,
+            channelCount = 2,
         )
         val resampler = LinearPcmAudioResampler(source, sampleRate = 16_000)
         val output = FloatArray(4)
@@ -45,7 +45,7 @@ class LinearPcmAudioResamplerTest {
     @Test
     fun returnsOnlyRemainingOutputFrames() {
         val resampler = LinearPcmAudioResampler(
-            source = ArraySource(floatArrayOf(0.1f, 0.2f), sampleRate = 8_000, channels = 1),
+            source = ArraySource(floatArrayOf(0.1f, 0.2f), sampleRate = 8_000, channelCount = 1),
             sampleRate = 8_000,
         )
         val output = FloatArray(4)
@@ -55,7 +55,7 @@ class LinearPcmAudioResamplerTest {
 
     @Test
     fun rejectsInvalidBufferAndOversizedInputRequest() {
-        val source = ArraySource(FloatArray(100), sampleRate = 8_000, channels = 1)
+        val source = ArraySource(FloatArray(100), sampleRate = 8_000, channelCount = 1)
         val resampler = LinearPcmAudioResampler(source, sampleRate = 8_000, maxInputChunkFrames = 4)
         assertThrows(IllegalArgumentException::class.java) {
             resampler.readFrames(0L, 2, FloatArray(1))
