@@ -10,15 +10,15 @@
 
 Jika build gagal, buka langkah berwarna merah pada workflow. Artifact `unit-test-reports` berisi laporan pengujian otomatis.
 
-## Impor model lokal
+## AI lokal bawaan APK
 
-1. Siapkan file model berformat GGUF yang kompatibel dengan build llama.cpp aplikasi.
-2. Buka menu **Create** lalu **Impor model GGUF dari perangkat**.
-3. Pilih file `.gguf` dari penyimpanan perangkat.
-4. Tunggu sampai impor dan checksum SHA-256 selesai.
-5. Pilih model yang bertanda checksum valid, lalu ajukan pertanyaan sederhana dalam Bahasa Indonesia.
+1. Unduh artifact APK dari workflow yang sukses. Ukurannya besar karena membawa model Qwen3 1.7B Q4_K_M sekitar 1,28 GB.
+2. Pastikan perangkat memiliki ruang kosong untuk APK dan salinan model di penyimpanan privat aplikasi.
+3. Instal dan buka EDU BRAIN.
+4. Pada pembukaan pertama, aplikasi menyalin model bawaan ke penyimpanan privat dan memeriksa checksum SHA-256 secara otomatis.
+5. Setelah status model siap, gunakan Asisten AI atau Dispatcher. Inferensi berlangsung lokal dan dapat digunakan offline.
 
-Model GGUF tidak disertakan dalam APK. File disalin ke penyimpanan privat aplikasi. Aplikasi tidak mengunduh model secara otomatis.
+Tidak diperlukan impor atau unduhan model saat aplikasi dijalankan. Build CI mengunduh model saat proses build dan memverifikasi SHA-256 sebelum APK dibuat.
 
 ## Pengujian Phase 3
 
