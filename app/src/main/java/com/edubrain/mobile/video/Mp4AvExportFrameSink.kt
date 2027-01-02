@@ -16,7 +16,7 @@ class Mp4AvExportFrameSink(
     private var finished = false
     private var nextFrameIndex = 0L
     private var audioFramesSubmitted = 0L
-    private val totalAudioFrames = millisToFramesCeil(
+    private val totalAudioFrames = AudioVideoFrameAlignment.totalAudioFrames(
         schedule.durationMillis,
         audioMixer.format.sampleRate,
     )
@@ -71,12 +71,11 @@ class Mp4AvExportFrameSink(
     }
 
     private fun feedAudioThrough(frameIndex: Long) {
-        val targetFrame = if (frameIndex == schedule.frameCount - 1L) {
-            totalAudioFrames
-        } else {
-            ceilDivide((frameIndex + 1L) * audioMixer.format.sampleRate, schedule.framesPerSecond.toLong())
-                .coerceAtMost(totalAudioFrames)
-        }
+        val targetFrame = AudioVideoFrameAlignment.audioFramesThroughVideoFrame(
+            frameIndex = frameIndex,
+            schedule = schedule,
+            sampleRate = audioMixer.format.sampleRate,
+        )
         feedAudioUntil(targetFrame)
     }
 
@@ -92,14 +91,7 @@ class Mp4AvExportFrameSink(
         }
     }
 
-    private fun millisToFramesCeil(milliseconds: Long, sampleRate: Int): Long =
-        ceilDivide(milliseconds * sampleRate, MILLIS_PER_SECOND)
-
-    private fun ceilDivide(value: Long, divisor: Long): Long =
-        value / divisor + if (value % divisor == 0L) 0L else 1L
-
     private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
         const val MAX_AUDIO_CHUNK_FRAMES = 8_192
     }
 }
