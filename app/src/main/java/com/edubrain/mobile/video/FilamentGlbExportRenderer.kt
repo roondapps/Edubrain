@@ -51,6 +51,7 @@ class FilamentGlbExportRenderer(
     private var lightEntity: Int = 0
     private var closed = false
     private var lastPresentationTimeUs = -1L
+    private var presentationOriginNanos: Long? = null
 
     init {
         require(width >= 16 && width % 2 == 0) { "Lebar render harus genap dan minimal 16 piksel." }
@@ -83,7 +84,12 @@ class FilamentGlbExportRenderer(
             }
         }
 
-        activeRenderer.setPresentationTime(frame.presentationTimeUs * NANOS_PER_MICROSECOND)
+        val originNanos = presentationOriginNanos ?: System.nanoTime().also {
+            presentationOriginNanos = it
+        }
+        val targetPresentationNanos = originNanos +
+            frame.presentationTimeUs * NANOS_PER_MICROSECOND
+        activeRenderer.setPresentationTime(targetPresentationNanos)
         check(activeRenderer.beginFrame(activeSwapChain, System.nanoTime())) {
             "Filament menolak frame ${frame.index}; ekspor dihentikan agar frame tidak hilang."
         }
