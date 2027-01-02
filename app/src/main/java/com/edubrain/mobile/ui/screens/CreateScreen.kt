@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,11 +25,6 @@ import com.edubrain.mobile.ui.viewmodel.CreateViewModel
 @Composable
 fun CreateScreen(viewModel: CreateViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.importModel(uri, context.contentResolver)
-    }
-
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -65,32 +57,14 @@ fun CreateScreen(viewModel: CreateViewModel = viewModel()) {
         Divider()
         Text("Asisten AI lokal", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Model tetap di perangkat. Pilih sendiri file GGUF yang sudah Anda miliki; model tidak disertakan dalam APK.",
+            "Model Qwen3 1.7B Q4_K_M (sekitar 1,28 GB) sudah disertakan di APK. " +
+                "Saat pertama dibuka, model disiapkan ke penyimpanan privat aplikasi; tidak perlu impor atau unduh model.",
             style = MaterialTheme.typography.bodySmall,
         )
-        Button(
-            onClick = { modelPicker.launch(arrayOf("*/*")) },
-            enabled = !state.aiBusy,
-        ) { Text("Impor model GGUF dari perangkat") }
-        state.models.forEach { model ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                RadioButton(
-                    selected = state.selectedModelName == model.fileName,
-                    onClick = { if (model.isIntact) viewModel.selectModel(model.fileName) },
-                    enabled = model.isIntact && !state.aiBusy,
-                )
-                Column {
-                    Text(model.fileName)
-                    Text(
-                        if (model.isIntact) "${model.sizeBytes / (1024 * 1024)} MB · SHA-256 valid"
-                        else "GGUF/checksum tidak valid",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (model.isIntact) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        }
+        Text(
+            state.selectedModelName?.let { "Model bawaan: " + it } ?: "Menyiapkan model bawaan...",
+            style = MaterialTheme.typography.bodySmall,
+        )
         OutlinedTextField(
             value = state.aiPrompt,
             onValueChange = viewModel::onAiPromptChange,
