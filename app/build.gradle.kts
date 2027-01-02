@@ -42,6 +42,9 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        noCompress += "gguf"
+    }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
