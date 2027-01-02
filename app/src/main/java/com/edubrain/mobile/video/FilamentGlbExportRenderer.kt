@@ -137,12 +137,12 @@ class FilamentGlbExportRenderer(
             camera = createdCamera
             createdCamera.setExposure(16.0f, 1.0f / 125.0f, 100.0f)
             createdCamera.setLensProjection(
-                28.0f,
-                width.toFloat() / height.toFloat(),
-                0.05f,
-                1_000.0f,
+                28.0,
+                width.toDouble() / height.toDouble(),
+                0.05,
+                1_000.0,
             )
-            createdCamera.lookAt(0.0f, 0.0f, 4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f)
+            createdCamera.lookAt(0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
 
             val createdView = createdEngine.createView()
             view = createdView
