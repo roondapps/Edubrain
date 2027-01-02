@@ -31,6 +31,7 @@ data class AacEncodedSample(
 interface AacEncodedOutput {
     fun onOutputFormat(format: MediaFormat)
     fun onEncodedSample(sample: AacEncodedSample)
+    fun onEndOfStream() = Unit
 }
 
 /**
@@ -153,6 +154,7 @@ class AacPcmEncoder(
             }
             check(outputFormatReported) { "Encoder AAC tidak menghasilkan format output." }
             check(encodedSamples > 0L) { "Encoder AAC tidak menghasilkan sampel." }
+            output.onEndOfStream()
             state = State.FINISHED
             releaseCodec()
         } catch (error: Exception) {
