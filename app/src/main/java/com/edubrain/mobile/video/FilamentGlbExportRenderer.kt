@@ -135,14 +135,14 @@ class FilamentGlbExportRenderer(
             val cameraEntity = EntityManager.get().create()
             val createdCamera = createdEngine.createCamera(cameraEntity)
             camera = createdCamera
-            createdCamera.setExposure(16.0, 1.0 / 125.0, 100.0)
+            createdCamera.setExposure(16.0f, 1.0f / 125.0f, 100.0f)
             createdCamera.setLensProjection(
-                28.0,
-                width.toDouble() / height.toDouble(),
-                0.05,
-                1_000.0,
+                28.0f,
+                width.toFloat() / height.toFloat(),
+                0.05f,
+                1_000.0f,
             )
-            createdCamera.lookAt(0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+            createdCamera.lookAt(0.0f, 0.0f, 4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f)
 
             val createdView = createdEngine.createView()
             view = createdView
@@ -151,7 +151,7 @@ class FilamentGlbExportRenderer(
             createdView.viewport = Viewport(0, 0, width, height)
             swapChain = createdEngine.createSwapChain(outputSurface)
 
-            val (red, green, blue) = Colors.cct(6_500.0f, null)
+            val (red, green, blue) = Colors.cct(6_500.0f)
             val light = EntityManager.get().create()
             lightEntity = light
             LightManager.Builder(LightManager.Type.SUN)
