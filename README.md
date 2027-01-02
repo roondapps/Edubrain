@@ -1,6 +1,6 @@
 # EDU BRAIN MOBILE
 
-EDU BRAIN adalah aplikasi AI Android **offline-first** dengan inferensi lokal melalui llama.cpp/JNI dan model GGUF yang dipilih pengguna. Aplikasi menyediakan percakapan lokal, riwayat, serta Dispatcher untuk mengklasifikasikan instruksi, menyusun subtugas, menjalankan subtugas secara berurutan, memvalidasi keluaran, dan menyimpan hasil ke database lokal.
+EDU BRAIN adalah aplikasi AI Android **offline-first** dengan inferensi lokal melalui llama.cpp/JNI dan model Qwen3 1.7B Q4_K_M yang disertakan dalam APK. Aplikasi menyediakan percakapan lokal, riwayat, serta Dispatcher untuk mengklasifikasikan instruksi, menyusun subtugas, menjalankan subtugas secara berurutan, memvalidasi keluaran, dan menyimpan hasil ke database lokal.
 
 ## Status pengembangan
 
@@ -10,8 +10,9 @@ EDU BRAIN adalah aplikasi AI Android **offline-first** dengan inferensi lokal me
 
 ## Batasan yang perlu diketahui
 
-- Model GGUF tidak disertakan dalam APK dan harus diimpor sendiri oleh pengguna.
-- Tidak ada model AI yang diunduh otomatis; setelah model diimpor, inferensi dapat berjalan tanpa internet.
+- APK hasil CI mengemas model Qwen3 1.7B Q4_K_M (sekitar 1,28 GB); saat pertama dibuka model disalin ke penyimpanan privat dan diverifikasi dengan SHA-256.
+- Build CI mengunduh model dari Hugging Face dan memverifikasi SHA-256 sebelum memasukkannya ke APK. Setelah instalasi, inferensi berjalan lokal tanpa unduh model atau panggilan AI eksternal.
+- Ukuran APK menjadi besar dan perangkat memerlukan ruang kosong untuk APK serta salinan model di penyimpanan aplikasi.
 - Dispatcher saat ini adalah orkestrator tugas berbasis model lokal, bukan eksekutor shell, browser, atau IDE. Klaim riset eksternal tidak diverifikasi otomatis ketika offline.
 - Kecepatan token, konsumsi RAM, stabilitas native, dan migrasi database perlu diuji pada perangkat Android arm64 yang sebenarnya.
 
