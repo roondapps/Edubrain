@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.LinearProgressIndicator
 import com.edubrain.mobile.ui.components.SceneAnimationPreview
 import com.edubrain.mobile.ui.components.Scene3DAnimationPreview
 import com.edubrain.mobile.ui.components.AudioClipPreviewButton
@@ -57,6 +58,8 @@ fun VideoStudioScreen() {
     val aiBusy by viewModel.aiBusy.collectAsState()
     val models by viewModel.models.collectAsState()
     val selectedModelName by viewModel.selectedModelName.collectAsState()
+    val exportBusy by viewModel.exportBusy.collectAsState()
+    val exportProgress by viewModel.exportProgress.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var aspectRatio by remember { mutableStateOf("16:9") }
     var draft by remember { mutableStateOf<VideoProjectDraft?>(null) }
@@ -661,10 +664,48 @@ fun VideoStudioScreen() {
                     exportPreflight.warnings.forEach { issue ->
                         Text("PERINGATAN · ${issue.message}", style = MaterialTheme.typography.bodySmall)
                     }
+                    val exportGlbCount = project.scenes.singleOrNull()?.let { scene ->
+                        availableAssets.count {
+                            it.id in scene.assetIds &&
+                                it.type.equals("MODEL", ignoreCase = true) &&
+                                it.filePath.endsWith(".glb", ignoreCase = true)
+                        }
+                    } ?: 0
                     Text(
-                        "Catatan: ini pemeriksaan kesiapan data, bukan tombol render. Encoder video MP4 dan proses mixing audio final masih dalam tahap pembangunan; belum ada file video yang dibuat.",
+                        "Jalur render aktif saat ini: satu adegan dengan tepat satu model GLB. Audio, gambar/video, multi-adegan, dan keyframe proyek belum masuk ke hasil MP4.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    Button(
+                        onClick = { viewModel.exportSingleGlb(project) },
+                        enabled = !exportBusy && exportPreflight.isStructurallyValid &&
+                            project.scenes.size == 1 && exportGlbCount == 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (exportBusy) "Merender MP4..." else "Ekspor MP4 (GLB)")
+                    }
+                    if (exportBusy) {
+                        val fraction = exportProgress?.fraction ?: 0f
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            exportProgress?.let { "Frame ${it.completedFrames} / ${it.totalFrames}" }
+                                ?: "Menyiapkan encoder dan renderer...",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(
+                            onClick = viewModel::cancelExport,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Batalkan ekspor") }
+                    }
+                    if (project.scenes.size != 1 || exportGlbCount != 1) {
+                        Text(
+                            "Untuk mengaktifkan ekspor, siapkan satu adegan dan pilih tepat satu file GLB pada adegan tersebut.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
             }
         }
