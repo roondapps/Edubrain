@@ -74,7 +74,7 @@ fun CreateScreen(viewModel: CreateViewModel = viewModel()) {
             enabled = !state.aiBusy,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = viewModel::generate, enabled = !state.aiBusy) {
+            Button(onClick = viewModel::generate, enabled = !state.aiBusy && state.selectedModelName != null) {
                 Text("Jalankan AI lokal")
             }
             if (state.aiBusy) {
@@ -109,7 +109,7 @@ fun CreateScreen(viewModel: CreateViewModel = viewModel()) {
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             label = { Text("Perintah untuk Dispatcher") },
-            enabled = !state.dispatcherBusy && !state.aiBusy,
+            enabled = !state.dispatcherBusy && !state.aiBusy && state.selectedModelName != null,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
