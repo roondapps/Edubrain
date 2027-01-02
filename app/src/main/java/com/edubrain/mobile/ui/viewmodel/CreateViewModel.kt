@@ -58,7 +58,28 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     private var dispatcherJob: Job? = null
 
     init {
-        refreshModels()
+        viewModelScope.launch {
+            try {
+                val bundled = modelManager.installBundledModel(app.assets)
+                val models = modelManager.listModels()
+                _state.update { current ->
+                    current.copy(
+                        models = models,
+                        selectedModelName = current.selectedModelName?.takeIf { name ->
+                            models.any { it.fileName == name && it.isIntact }
+                        } ?: bundled.fileName,
+                        aiMessage = "AI lokal bawaan siap digunakan tanpa impor model.",
+                        aiError = false,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(aiMessage = "Gagal menyiapkan AI bawaan: " + (error.message ?: "kesalahan tidak diketahui"), aiError = true)
+                }
+            }
+        }
         viewModelScope.launch {
             conversationManager.observeMainConversation().collect { messages ->
                 _state.update { it.copy(conversation = messages) }
