@@ -1,7 +1,5 @@
 package com.edubrain.mobile.video
 
-import android.view.Surface
-
 /**
  * VideoExportFrameSink that renders H.264 frames and feeds synchronized mixed
  * PCM chunks to the AAC encoder. Audio is advanced to each video frame boundary
@@ -85,7 +83,7 @@ class Mp4AvExportFrameSink(
     private fun feedAudioUntil(targetFrame: Long) {
         while (audioFramesSubmitted < targetFrame) {
             val chunkFrames = (targetFrame - audioFramesSubmitted)
-                .coerceAtMost(MAX_AUDIO_CHUNK_FRAMES.toLong())
+                .coerceAtMost(minOf(MAX_AUDIO_CHUNK_FRAMES, audioMixer.maxChunkFrames).toLong())
                 .toInt()
             val mixed = FloatArray(chunkFrames * audioMixer.format.channelCount)
             audioMixer.mixChunk(audioFramesSubmitted, chunkFrames, mixed)
