@@ -1,6 +1,7 @@
 package com.edubrain.mobile.ai
 
 import android.content.ContentResolver
+import android.content.res.AssetManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
@@ -17,6 +18,45 @@ data class LocalModel(
 )
 
 class ModelManager(private val modelsDirectory: File) {
+
+    suspend fun installBundledModel(assets: AssetManager): LocalModel =
+        withContext(Dispatchers.IO) {
+            if (!modelsDirectory.exists() && !modelsDirectory.mkdirs()) {
+                throw IOException("Folder model tidak dapat dibuat.")
+            }
+            val target = File(modelsDirectory, BUNDLED_MODEL_FILE)
+            val checksumFile = File(modelsDirectory, BUNDLED_MODEL_FILE + ".sha256")
+            if (target.isFile && ModelIntegrityChecker.isIntact(target)) {
+                return@withContext LocalModel(target.name, target, target.length(), isIntact = true)
+            }
+            target.delete()
+            checksumFile.delete()
+            val temporary = File(modelsDirectory, BUNDLED_MODEL_FILE + ".installing")
+            try {
+                assets.open(BUNDLED_MODEL_ASSET).buffered().use { input ->
+                    temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+                if (!ModelIntegrityChecker.hasGgufHeader(temporary)) {
+                    throw IOException("Model bawaan APK bukan file GGUF yang valid.")
+                }
+                val digest = ModelIntegrityChecker.sha256(temporary)
+                if (digest != BUNDLED_MODEL_SHA256) {
+                    throw IOException("Checksum model bawaan APK tidak cocok.")
+                }
+                if (!temporary.renameTo(target)) {
+                    throw IOException("Model bawaan tidak dapat dipasang ke penyimpanan aplikasi.")
+                }
+                checksumFile.writeText(digest)
+                LocalModel(target.name, target, target.length(), isIntact = true)
+            } catch (error: Exception) {
+                temporary.delete()
+                target.delete()
+                checksumFile.delete()
+                throw error
+            }
+        }
+
+
     suspend fun importGguf(contentResolver: ContentResolver, uri: Uri): LocalModel =
         withContext(Dispatchers.IO) {
             val sourceName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -71,6 +111,12 @@ class ModelManager(private val modelsDirectory: File) {
         }
         if (!model.file.delete()) throw IOException("Model tidak dapat dihapus.")
         File(modelsDirectory, "${model.fileName}.sha256").delete()
+    }
+
+    private companion object {
+        const val BUNDLED_MODEL_FILE = "Qwen3-1.7B-Q4_K_M.gguf"
+        const val BUNDLED_MODEL_ASSET = "models/Qwen3-1.7B-Q4_K_M.gguf"
+        const val BUNDLED_MODEL_SHA256 = "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
     }
 
     private fun uniqueTarget(fileName: String): File {
