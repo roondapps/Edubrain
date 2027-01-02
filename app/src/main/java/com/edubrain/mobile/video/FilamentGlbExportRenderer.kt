@@ -12,7 +12,7 @@ import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.MaterialProvider
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
-import com.google.android.filament.utils.Filament
+import com.google.android.filament.Filament
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
