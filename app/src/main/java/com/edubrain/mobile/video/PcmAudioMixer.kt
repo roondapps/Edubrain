@@ -29,7 +29,7 @@ class PcmAudioMixer(
     private val plan: AudioTimelinePlan,
     private val sources: Map<String, PcmAudioSource>,
     val format: PcmMixFormat = PcmMixFormat(),
-    private val maxChunkFrames: Int = DEFAULT_MAX_CHUNK_FRAMES,
+    val maxChunkFrames: Int = DEFAULT_MAX_CHUNK_FRAMES,
 ) {
     init {
         require(plan.isValid) { "Timeline audio memiliki kesalahan dan tidak dapat dicampur." }

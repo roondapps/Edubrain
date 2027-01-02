@@ -220,8 +220,9 @@ class Mp4AvMuxer(
     private var muxerStartFlag = false
 
     private fun writeSampleNow(track: Track, data: ByteArray, ptsUs: Long, flags: Int) {
+        val muxerFlags = flags and MediaCodec.BUFFER_FLAG_KEY_FRAME
         val info = MediaCodec.BufferInfo().apply {
-            set(0, data.size, ptsUs, flags)
+            set(0, data.size, ptsUs, muxerFlags)
         }
         checkNotNull(muxer).writeSampleData(
             if (track == Track.VIDEO) videoTrackIndex else audioTrackIndex,
