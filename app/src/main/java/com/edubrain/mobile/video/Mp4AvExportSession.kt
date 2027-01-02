@@ -21,6 +21,8 @@ class Mp4AvExportSession(
     private val muxer = Mp4AvMuxer(outputFile)
     private val videoEncoder = Mp4SurfaceEncoder(outputFile, videoConfig, muxer)
     private val audioEncoder = AacPcmEncoder(audioConfig, muxer.audioOutput())
+    val audioSampleRate: Int = audioConfig.sampleRate
+    val audioChannelCount: Int = audioConfig.channelCount
     private var state = State.NEW
     private var ownerThreadId: Long? = null
 
