@@ -264,12 +264,13 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                                 put(MediaStore.Video.Media.IS_PENDING, 0)
                             }, null, null)
                         }
-                        uri
+                        uri to exportResult
                     } catch (error: Exception) {
                         resolver.delete(uri, null, null)
                         throw error
                     }
                 }
+                val (savedUri, exportResult) = result
                 _message.value = "Video MP4 berhasil disimpan ke Galeri: Movies/Edubrain. Durasi ${exportResult.durationMillis / 1000L} detik, ${exportResult.framesWritten} frame."
             } catch (error: CancellationException) {
                 _message.value = "Ekspor MP4 dibatalkan."
