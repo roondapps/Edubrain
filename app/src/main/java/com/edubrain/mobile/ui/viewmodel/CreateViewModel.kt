@@ -160,7 +160,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             it.fileName == current.selectedModelName && it.isIntact
         }
         if (model == null) {
-            _state.update { it.copy(aiMessage = "Impor dan pilih model GGUF yang integritasnya valid.", aiError = true) }
+            _state.update { it.copy(aiMessage = "Model bawaan belum siap atau checksum tidak valid. Tunggu persiapan selesai.", aiError = true) }
             return
         }
 
