@@ -12,10 +12,10 @@ class FilePcm16AudioSource(
     file: File,
     override val sampleRate: Int,
     override val channelCount: Int,
-) : PcmAudioSource, Closeable {
+) : SizedPcmAudioSource, Closeable {
     private val input = RandomAccessFile(file, "r")
     private val bytesPerFrame: Int
-    val frameCount: Long
+    override val frameCount: Long
 
     init {
         require(sampleRate in 8_000..192_000) { "Sample rate harus 8 kHz sampai 192 kHz." }
