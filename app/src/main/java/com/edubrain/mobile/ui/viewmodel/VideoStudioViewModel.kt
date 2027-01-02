@@ -1,6 +1,11 @@
 package com.edubrain.mobile.ui.viewmodel
 
 import android.app.Application
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
+import java.io.File
+import java.io.FileInputStream
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.edubrain.mobile.ai.LocalModel
@@ -10,6 +15,10 @@ import com.edubrain.mobile.database.AssetEntity
 import com.edubrain.mobile.database.VideoProjectEntity
 import com.edubrain.mobile.video.VideoProjectCodec
 import com.edubrain.mobile.video.VideoProjectDraft
+import com.edubrain.mobile.video.SceneTimelineEngine
+import com.edubrain.mobile.video.VideoExportSettings
+import com.edubrain.mobile.video.SingleGlbMp4Exporter
+import com.edubrain.mobile.video.VideoExportProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +27,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.asCoroutineDispatcher
+import java.util.concurrent.Executors
 
 class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
     private val database = AppDatabase.get(app)
@@ -39,6 +51,11 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
     private val _selectedModelName = MutableStateFlow<String?>(null)
     val selectedModelName: StateFlow<String?> = _selectedModelName.asStateFlow()
     private var aiJob: Job? = null
+    private var exportJob: Job? = null
+    private val _exportBusy = MutableStateFlow(false)
+    val exportBusy: StateFlow<Boolean> = _exportBusy.asStateFlow()
+    private val _exportProgress = MutableStateFlow<VideoExportProgress?>(null)
+    val exportProgress: StateFlow<VideoExportProgress?> = _exportProgress.asStateFlow()
 
     init {
         refreshModels()
@@ -180,6 +197,98 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun exportSingleGlb(project: VideoProjectDraft) {
+        if (_exportBusy.value) return
+        val scene = project.scenes.singleOrNull()
+        if (scene == null) {
+            _message.value = "Ekspor MP4 saat ini hanya mendukung proyek satu adegan."
+            return
+        }
+        val sceneAssets = assets.value.filter { it.id in scene.assetIds }
+        val glbAssets = sceneAssets.filter {
+            it.type.equals("MODEL", ignoreCase = true) &&
+                it.filePath.endsWith(".glb", ignoreCase = true)
+        }
+        if (glbAssets.size != 1) {
+            _message.value = "Pilih tepat satu aset model GLB pada adegan ini sebelum ekspor."
+            return
+        }
+        val modelFile = File(glbAssets.single().filePath)
+        if (!modelFile.isFile) {
+            _message.value = "File GLB tidak ditemukan di penyimpanan perangkat."
+            return
+        }
+
+        exportJob = viewModelScope.launch {
+            _exportBusy.value = true
+            _exportProgress.value = null
+            val worker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+            val temporaryOutput = File(getApplication<Application>().cacheDir, "edubrain-export-${project.id}.mp4")
+            try {
+                _message.value = "Menyiapkan render MP4..."
+                val result = withContext(worker) {
+                    val timeline = SceneTimelineEngine().compile(project, assets.value)
+                    val settings = VideoExportSettings(
+                        aspectRatio = project.aspectRatio,
+                        height = 720,
+                        framesPerSecond = 30,
+                    )
+                    SingleGlbMp4Exporter().export(
+                        timeline = timeline,
+                        settings = settings,
+                        modelFile = modelFile,
+                        outputFile = temporaryOutput,
+                        isCancelled = { !kotlin.coroutines.currentCoroutineContext().isActive },
+                        onProgress = { progress -> _exportProgress.value = progress },
+                    )
+                    check(temporaryOutput.isFile && temporaryOutput.length() > 0L) {
+                        "Encoder tidak menghasilkan file MP4."
+                    }
+                    val resolver = getApplication<Application>().contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, "Edubrain-${project.title.replace(Regex("[^A-Za-z0-9_-]"), "_")}.mp4")
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Edubrain")
+                            put(MediaStore.Video.Media.IS_PENDING, 1)
+                        }
+                    }
+                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: error("Tidak dapat membuat tujuan video di galeri.")
+                    try {
+                        resolver.openOutputStream(uri, "w")?.use { output ->
+                            FileInputStream(temporaryOutput).use { input -> input.copyTo(output) }
+                        } ?: error("Tidak dapat menulis file MP4 ke galeri.")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            resolver.update(uri, ContentValues().apply {
+                                put(MediaStore.Video.Media.IS_PENDING, 0)
+                            }, null, null)
+                        }
+                        uri
+                    } catch (error: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw error
+                    }
+                }
+                _message.value = "Video MP4 berhasil disimpan ke Galeri: Movies/Edubrain. Durasi ${result.durationMillis / 1000L} detik, ${result.framesWritten} frame."
+            } catch (error: CancellationException) {
+                _message.value = "Ekspor MP4 dibatalkan."
+                throw error
+            } catch (error: Exception) {
+                _message.value = "Ekspor MP4 gagal: ${error.message ?: "kesalahan tidak diketahui"}"
+            } finally {
+                temporaryOutput.delete()
+                worker.close()
+                _exportBusy.value = false
+            }
+        }
+    }
+
+    fun cancelExport() {
+        exportJob?.cancel()
+        exportJob = null
+    }
+
     fun loadTreatment(value: String) {
         _aiTreatment.value = value
     }
@@ -203,6 +312,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         cancelAiTreatment()
+        cancelExport()
         super.onCleared()
     }
 
