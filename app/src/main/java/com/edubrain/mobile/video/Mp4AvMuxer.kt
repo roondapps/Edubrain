@@ -47,6 +47,10 @@ class Mp4AvMuxer(
     private var videoEos = false
     private var audioEos = false
     private var samplesWritten = 0L
+    private var videoTimestampOriginUs: Long? = null
+    private var audioTimestampOriginUs: Long? = null
+    private var lastVideoTimestampUs: Long? = null
+    private var lastAudioTimestampUs: Long? = null
 
     init {
         require(maxBufferedSamples in 1..MAX_BUFFERED_SAMPLES) {
@@ -220,9 +224,26 @@ class Mp4AvMuxer(
     private var muxerStartFlag = false
 
     private fun writeSampleNow(track: Track, data: ByteArray, ptsUs: Long, flags: Int) {
+        val origin = when (track) {
+            Track.VIDEO -> videoTimestampOriginUs ?: ptsUs.also { videoTimestampOriginUs = it }
+            Track.AUDIO -> audioTimestampOriginUs ?: ptsUs.also { audioTimestampOriginUs = it }
+        }
+        val previous = when (track) {
+            Track.VIDEO -> lastVideoTimestampUs
+            Track.AUDIO -> lastAudioTimestampUs
+        }
+        check(previous == null || ptsUs >= previous) {
+            "Timestamp track $track harus meningkat secara monoton."
+        }
+        val relativePtsUs = ptsUs - origin
+        check(relativePtsUs >= 0L) { "Timestamp relatif tidak boleh negatif." }
+        when (track) {
+            Track.VIDEO -> lastVideoTimestampUs = ptsUs
+            Track.AUDIO -> lastAudioTimestampUs = ptsUs
+        }
         val muxerFlags = flags and MediaCodec.BUFFER_FLAG_KEY_FRAME
         val info = MediaCodec.BufferInfo().apply {
-            set(0, data.size, ptsUs, muxerFlags)
+            set(0, data.size, relativePtsUs, muxerFlags)
         }
         checkNotNull(muxer).writeSampleData(
             if (track == Track.VIDEO) videoTrackIndex else audioTrackIndex,
