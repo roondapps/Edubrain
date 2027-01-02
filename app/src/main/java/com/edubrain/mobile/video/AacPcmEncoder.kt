@@ -94,38 +94,43 @@ class AacPcmEncoder(
             "Input PCM harus berisi frame lengkap."
         }
 
-        var sampleOffset = 0
-        val totalFrames = samples.size / samplesPerFrame
-        while (sampleOffset < samples.size) {
-            val encoder = checkNotNull(codec)
-            val inputIndex = awaitInputBuffer(encoder)
-            val inputBuffer = encoder.getInputBuffer(inputIndex)
-                ?: throw IOException("Buffer input AAC tidak tersedia.")
-            inputBuffer.clear().order(ByteOrder.LITTLE_ENDIAN)
-            val framesCapacity = inputBuffer.remaining() / (samplesPerFrame * BYTES_PER_SAMPLE)
-            if (framesCapacity <= 0) {
-                encoder.queueInputBuffer(inputIndex, 0, 0, 0L, 0)
-                throw IOException("Kapasitas buffer input AAC terlalu kecil.")
+        try {
+            var sampleOffset = 0
+            while (sampleOffset < samples.size) {
+                val encoder = checkNotNull(codec)
+                val inputIndex = awaitInputBuffer(encoder)
+                val inputBuffer = encoder.getInputBuffer(inputIndex)
+                    ?: throw IOException("Buffer input AAC tidak tersedia.")
+                inputBuffer.clear()
+                inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+                val framesCapacity = inputBuffer.remaining() / (samplesPerFrame * BYTES_PER_SAMPLE)
+                if (framesCapacity <= 0) {
+                    encoder.queueInputBuffer(inputIndex, 0, 0, 0L, 0)
+                    throw IOException("Kapasitas buffer input AAC terlalu kecil.")
+                }
+                val remainingFrames = (samples.size - sampleOffset) / samplesPerFrame
+                val framesToQueue = minOf(framesCapacity, remainingFrames)
+                val samplesToQueue = framesToQueue * samplesPerFrame
+                for (index in 0 until samplesToQueue) {
+                    inputBuffer.putShort(samples[sampleOffset + index])
+                }
+                val ptsUs = framesToUs(submittedFrames)
+                encoder.queueInputBuffer(
+                    inputIndex,
+                    0,
+                    samplesToQueue * BYTES_PER_SAMPLE,
+                    ptsUs,
+                    0,
+                )
+                submittedFrames += framesToQueue
+                sampleOffset += samplesToQueue
+                drainAvailable()
             }
-            val remainingFrames = (samples.size - sampleOffset) / samplesPerFrame
-            val framesToQueue = minOf(framesCapacity, remainingFrames)
-            val samplesToQueue = framesToQueue * samplesPerFrame
-            for (index in 0 until samplesToQueue) {
-                inputBuffer.putShort(samples[sampleOffset + index])
-            }
-            val ptsUs = framesToUs(submittedFrames)
-            encoder.queueInputBuffer(
-                inputIndex,
-                0,
-                samplesToQueue * BYTES_PER_SAMPLE,
-                ptsUs,
-                0,
-            )
-            submittedFrames += framesToQueue
-            sampleOffset += samplesToQueue
-            drainAvailable()
+        } catch (error: Exception) {
+            state = State.FAILED
+            releaseCodec()
+            throw error
         }
-        check(totalFrames > 0)
     }
 
     /** Signals EOS and drains all encoded AAC access units. */
@@ -144,7 +149,7 @@ class AacPcmEncoder(
             )
             var eos = false
             while (!eos) {
-                eos = drainAvailable(endOfStream = true)
+                eos = drainAvailable()
             }
             check(outputFormatReported) { "Encoder AAC tidak menghasilkan format output." }
             check(encodedSamples > 0L) { "Encoder AAC tidak menghasilkan sampel." }
@@ -182,7 +187,7 @@ class AacPcmEncoder(
     }
 
     /** Returns true only after the encoder's output EOS buffer is received. */
-    private fun drainAvailable(endOfStream: Boolean = false): Boolean {
+    private fun drainAvailable(): Boolean {
         val encoder = checkNotNull(codec)
         while (true) {
             when (val index = encoder.dequeueOutputBuffer(bufferInfo, CODEC_TIMEOUT_US)) {
