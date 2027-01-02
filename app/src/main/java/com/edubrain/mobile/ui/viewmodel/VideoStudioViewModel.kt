@@ -238,7 +238,7 @@ class VideoStudioViewModel(app: Application) : AndroidViewModel(app) {
                         settings = settings,
                         modelFile = modelFile,
                         outputFile = temporaryOutput,
-                        isCancelled = { !kotlin.coroutines.currentCoroutineContext().isActive },
+                        isCancelled = { Thread.currentThread().isInterrupted },
                         onProgress = { progress -> _exportProgress.value = progress },
                     )
                     check(temporaryOutput.isFile && temporaryOutput.length() > 0L) {
