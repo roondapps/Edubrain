@@ -1,5 +1,6 @@
 package com.edubrain.mobile.video
 
+import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.Closeable
@@ -206,6 +207,7 @@ class Mp4AvMuxer(
         if (videoTrackIndex < 0 || audioTrackIndex < 0 || muxerStarted()) return
         check(state == State.STARTED)
         checkNotNull(muxer).start()
+        muxerStartFlag = true
         while (pending.isNotEmpty()) {
             val sample = pending.remove()
             pendingBytes -= sample.data.size
@@ -218,7 +220,7 @@ class Mp4AvMuxer(
     private var muxerStartFlag = false
 
     private fun writeSampleNow(track: Track, data: ByteArray, ptsUs: Long, flags: Int) {
-        val info = MediaMuxer.BufferInfo().apply {
+        val info = MediaCodec.BufferInfo().apply {
             set(0, data.size, ptsUs, flags)
         }
         checkNotNull(muxer).writeSampleData(
