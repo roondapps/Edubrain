@@ -235,7 +235,7 @@ class Mp4SurfaceEncoder(
         muxer = null
         muxerStarted = false
         if (deleteOutput) {
-            if (avMuxer != null) runCatching { avMuxer.cancel() }
+            runCatching { avMuxer?.cancel() }
             else runCatching { outputFile.delete() }
         }
     }
