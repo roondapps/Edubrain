@@ -67,6 +67,19 @@ jobs:
           chmod +x gradlew
           ./gradlew --version
 
+
+      - name: Download bundled Qwen3 model for APK
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/models
+          MODEL="app/src/main/assets/models/Qwen3-1.7B-Q4_K_M.gguf"
+          curl --location --fail --retry 5 --retry-all-errors --connect-timeout 30 \
+            "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf" \
+            --output "$MODEL"
+          echo "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5  $MODEL" | sha256sum --check
+          test "$(head -c 4 "$MODEL")" = "GGUF"
+          du -h "$MODEL"
+
       - name: Unit tests (build gagal jika ada test gagal)
         id: unit_tests
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
