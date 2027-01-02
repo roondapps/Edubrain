@@ -55,6 +55,7 @@ data class Mp4VideoConfig(
 class Mp4SurfaceEncoder(
     private val outputFile: File,
     private val config: Mp4VideoConfig,
+    private val avMuxer: Mp4AvMuxer? = null,
 ) : Closeable {
     private enum class State { NEW, STARTED, FINISHED, CANCELLED, FAILED }
 
@@ -81,13 +82,15 @@ class Mp4SurfaceEncoder(
         check(state == State.NEW) { "Encoder hanya dapat dimulai satu kali." }
         ownerThreadId = Thread.currentThread().id
         try {
-            outputFile.parentFile?.let { parent ->
-                if (!parent.exists() && !parent.mkdirs()) {
-                    throw IOException("Folder keluaran tidak dapat dibuat: ${parent.absolutePath}")
+            if (avMuxer == null) {
+                outputFile.parentFile?.let { parent ->
+                    if (!parent.exists() && !parent.mkdirs()) {
+                        throw IOException("Folder keluaran tidak dapat dibuat: ${parent.absolutePath}")
+                    }
                 }
-            }
-            if (outputFile.exists() && !outputFile.delete()) {
-                throw IOException("File keluaran lama tidak dapat ditimpa.")
+                if (outputFile.exists() && !outputFile.delete()) {
+                    throw IOException("File keluaran lama tidak dapat ditimpa.")
+                }
             }
 
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, config.width, config.height).apply {
@@ -100,11 +103,12 @@ class Mp4SurfaceEncoder(
             codec = encoder
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             input = encoder.createInputSurface()
-            val outputMuxer = MediaMuxer(
-                outputFile.absolutePath,
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-            )
-            muxer = outputMuxer
+            if (avMuxer == null) {
+                muxer = MediaMuxer(
+                    outputFile.absolutePath,
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
+                )
+            }
             encoder.start()
             state = State.STARTED
             return checkNotNull(input)
@@ -130,11 +134,14 @@ class Mp4SurfaceEncoder(
                     if (!endOfStream) return false
                 }
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    check(!muxerStarted) { "Format encoder berubah lebih dari satu kali." }
-                    val track = checkNotNull(muxer).addTrack(checkNotNull(codec).outputFormat)
-                    videoTrackIndex = track
-                    checkNotNull(muxer).start()
-                    muxerStarted = true
+                    if (avMuxer != null) {
+                        avMuxer.addVideoTrack(checkNotNull(codec).outputFormat)
+                    } else {
+                        check(!muxerStarted) { "Format encoder berubah lebih dari satu kali." }
+                        videoTrackIndex = checkNotNull(muxer).addTrack(checkNotNull(codec).outputFormat)
+                        checkNotNull(muxer).start()
+                        muxerStarted = true
+                    }
                 }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                 else -> if (outputIndex >= 0) {
@@ -142,11 +149,17 @@ class Mp4SurfaceEncoder(
                     val outputBuffer = encoder.getOutputBuffer(outputIndex)
                     val codecConfig = bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                     if (bufferInfo.size > 0 && !codecConfig) {
-                        check(muxerStarted) { "Muxer belum menerima format track video." }
                         val sample = checkNotNull(outputBuffer) { "Buffer output encoder kosong." }
                         sample.position(bufferInfo.offset)
                         sample.limit(bufferInfo.offset + bufferInfo.size)
-                        checkNotNull(muxer).writeSampleData(videoTrackIndex, sample, bufferInfo)
+                        if (avMuxer != null) {
+                            val bytes = ByteArray(bufferInfo.size)
+                            sample.get(bytes)
+                            avMuxer.writeVideoSample(bytes, bufferInfo.presentationTimeUs, bufferInfo.flags)
+                        } else {
+                            check(muxerStarted) { "Muxer belum menerima format track video." }
+                            checkNotNull(muxer).writeSampleData(videoTrackIndex, sample, bufferInfo)
+                        }
                         encodedSampleCount += 1
                     }
                     val outputEos = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -166,9 +179,10 @@ class Mp4SurfaceEncoder(
             while (!drainEncoder(endOfStream = true, timeoutUs = 10_000L)) {
                 // EOS is drained until MediaCodec reports BUFFER_FLAG_END_OF_STREAM.
             }
-            check(muxerStarted && encodedSampleCount > 0L) {
+            check((avMuxer != null || muxerStarted) && encodedSampleCount > 0L) {
                 "Encoder tidak menghasilkan frame video."
             }
+            if (avMuxer != null) avMuxer.markVideoEndOfStream()
             state = State.FINISHED
             releaseResources(deleteOutput = false)
         } catch (error: Exception) {
@@ -220,6 +234,9 @@ class Mp4SurfaceEncoder(
         }
         muxer = null
         muxerStarted = false
-        if (deleteOutput) runCatching { outputFile.delete() }
+        if (deleteOutput) {
+            if (avMuxer != null) runCatching { avMuxer.cancel() }
+            else runCatching { outputFile.delete() }
+        }
     }
 }
