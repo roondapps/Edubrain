@@ -75,21 +75,16 @@ class Mp4AvExportFrameSink(
         try {
             closeRenderer()
         } finally {
-            session.cancel()
+            try {
+                session.cancel()
+            } finally {
+                finished = true
+            }
         }
-        finished = true
     }
 
     private fun closeRenderer() {
         (renderer as? Closeable)?.close()
-    }
-
-    private fun unusedCancelCleanup() {
-        try {
-            session.cancel()
-        } finally {
-            finished = true
-        }
     }
 
     private fun feedAudioThrough(frameIndex: Long) {
