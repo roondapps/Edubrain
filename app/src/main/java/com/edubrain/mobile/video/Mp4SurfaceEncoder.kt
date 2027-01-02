@@ -235,7 +235,8 @@ class Mp4SurfaceEncoder(
         muxer = null
         muxerStarted = false
         if (deleteOutput) {
-            runCatching { avMuxer?.cancel() }
+            val activeAvMuxer = avMuxer
+            if (activeAvMuxer != null) runCatching { activeAvMuxer.cancel() }
             else runCatching { outputFile.delete() }
         }
     }
